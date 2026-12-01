@@ -1,4 +1,4 @@
--- 由 新框架/tools/build_meta_comments.py 从建表语句的行尾注释生成，不要手改；共 423 条。
+-- 由 新框架/tools/build_meta_comments.py 从建表语句的行尾注释生成，不要手改；共 454 条。
 -- 部署后执行 CALL "MTC_CA_P_META_SYNC"() 同步到数据字典（部署包最后会自动执行）。
 COMMENT ON COLUMN "MTC_CA_RUN"."RunType" IS 'F 正式 / S 模拟 / H 旧框架历史回填'
 @@
@@ -324,6 +324,16 @@ COMMENT ON COLUMN "MTC_CA_BOOT_RATIO"."FcCode" IS '承接账期'
 @@
 COMMENT ON COLUMN "MTC_CA_BOOT_RATIO"."RatioFc" IS '取比例的旧框架账期（截至承接账期最近一个有完工的账期）'
 @@
+COMMENT ON COLUMN "MTC_CA_BOOT_FIX"."FcCode" IS '承接账期'
+@@
+COMMENT ON COLUMN "MTC_CA_BOOT_FIX"."FixCode" IS 'MFGLAB：制造 / 人工已是正确口径（对调过，或承接用改正后的代码做的）'
+@@
+COMMENT ON COLUMN "MTC_CA_OPEN_MIX"."FcCode" IS '要修正期初构成的账期'
+@@
+COMMENT ON COLUMN "MTC_CA_OPEN_MIX"."SrcRunId" IS '上期的模拟运行（构成取它）'
+@@
+COMMENT ON COLUMN "MTC_CA_OPEN_MIX"."PrevRunId" IS '设置时上期取期初的正式运行（数量、金额仍取它）'
+@@
 COMMENT ON COLUMN "MTC_CA_R_LINE"."LineId" IS '= S_LINE.LineId'
 @@
 COMMENT ON COLUMN "MTC_CA_R_LINE"."Cat" IS '定价类别，见 MTC_CA_P30_INIT'
@@ -516,7 +526,17 @@ COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."VendorCode" IS '220202 应付暂估行的�
 @@
 COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."Side" IS 'D 记借方（借方 = Amount）/ C 记贷方（贷方 = −Amount）；由规则固定，金额为负时红字不换方向（同旧 0801，用户 2026-11-11）；历史回填为空'
 @@
+COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."CardCode" IS '客户（AR01 / AR02 应收暂估借方行，生成凭单时写 ShortName，2026-12-01）'
+@@
+COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."FcCur" IS '外币（单据货币不是本币时，AR01 / AR02）'
+@@
+COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."FcAmount" IS '外币金额，符号同 Amount'
+@@
 COMMENT ON COLUMN "MTC_CA_R_JDT"."VendorCode" IS '供应商（JDT1.U_VendorCode）'
+@@
+COMMENT ON COLUMN "MTC_CA_R_JDT"."CardCode" IS '客户（JDT1.ShortName，科目是统驭科目时；AR01 / AR02，2026-12-01）'
+@@
+COMMENT ON COLUMN "MTC_CA_R_JDT"."FcCur" IS '外币（JDT1.FCCurrency）'
 @@
 COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT"."ObjType" IS '15 交货 / 16 不基于交货的销售退货'
 @@
@@ -543,6 +563,34 @@ COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."AccrType" IS 'MAT 材料 / SUBFEE 委外�
 COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."OpenQty" IS '带符号'
 @@
 COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."UnitPrice" IS '暂估单价'
+@@
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."ObjType" IS '15 交货 / 16 不基于交货的销售退货'
+@@
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."SalType" IS '销售订单类型 U_SalOrdType'
+@@
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."CustType" IS '@MTC_SALORDTYPE.U_CustType'
+@@
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."InvntItem" IS '库存物料 Y / 非库存 N'
+@@
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."InvQty" IS '截至期末已开票（贷项）数量'
+@@
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."RetQty" IS '截至期末已退货数量（基于交货的退货）'
+@@
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."OpenQty" IS '带符号：交货为正、独立退货为负'
+@@
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."Price" IS '未税单价（原币，行 Price）'
+@@
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."PriceAfVAT" IS '含税单价（原币）'
+@@
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."NetFC" IS '未税金额（原币）'
+@@
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."NetLC" IS '未税金额（本币）'
+@@
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."RevAcct" IS '收入科目（交货 / 退货行 AcctCode）'
+@@
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."TransCode" IS 'AR01 国内 / AR02 国外；空 = 不计提（样品、没有客户类型）'
+@@
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."ArAcct" IS '应收暂估科目 AR_ACCR_DOM / AR_ACCR_EXP'
 @@
 COMMENT ON COLUMN "MTC_CA_R_DNCOST"."ObjType" IS '15 交货 / 16 销售退货'
 @@
@@ -696,6 +744,10 @@ COMMENT ON COLUMN "MTC_CA_BOOT_ORDER"."FcCode" IS '账期（OFPR.Code）'
 @@
 COMMENT ON COLUMN "MTC_CA_BOOT_ORDER_MAT"."FcCode" IS '账期（OFPR.Code）'
 @@
+COMMENT ON COLUMN "MTC_CA_OPEN_MIX_ITEM"."FcCode" IS '账期（OFPR.Code）'
+@@
+COMMENT ON COLUMN "MTC_CA_OPEN_MIX_OM"."FcCode" IS '账期（OFPR.Code）'
+@@
 COMMENT ON COLUMN "MTC_CA_R_LINE"."FcCode" IS '账期（OFPR.Code）'
 @@
 COMMENT ON COLUMN "MTC_CA_R_LINE"."RunType" IS 'F 正式 / S 模拟'
@@ -831,6 +883,14 @@ COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."RunType" IS 'F 正式 / S 模拟'
 COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."Scenario" IS '模拟场景（正式运行为空串）'
 @@
 COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+@@
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."FcCode" IS '账期（OFPR.Code）'
+@@
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."RunType" IS 'F 正式 / S 模拟'
+@@
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."Scenario" IS '模拟场景（正式运行为空串）'
+@@
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 @@
 COMMENT ON COLUMN "MTC_CA_R_DNCOST"."FcCode" IS '账期（OFPR.Code）'
 @@

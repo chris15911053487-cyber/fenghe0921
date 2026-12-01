@@ -105,12 +105,14 @@ BEGIN
                                             ELSE '-DocNum ' || TO_NVARCHAR(:num) END;
 END
 @@
--- 发出商品（P71 和 PRE-27 共用；放在这里是因为 08 比 16 先部署）
--- 截至某日（含）已交货未开票的交货 / 独立退货行（口径同 CO6103），P71 用它取期末和期初（上期末）两份（用户 2026-10-15 对账列示期初 / 本期 / 期末）
-CREATE OR REPLACE FUNCTION "MTC_CA_F_GOODS_OPEN" (IN d DATE)
+-- 截至某日（含）已交货未开票的交货 / 独立退货行（口径同 CO6103），不限物料类型（用户 2026-12-01：AR01 / AR02 应收暂估要含非库存物料行）。
+-- 只按单据日期截止：开票、退货、取消单都只算日期 ≤ d 的，不看 LineStatus / OpenQty，所以期末之后才开票、关闭的行照样算未清
+-- （12 月初开了 11 月交货的发票，再算 11 月时这张交货仍按 11 月末未开票计提）。InvntItem = OITM.InvntItem。
+-- 发出商品 F_GOODS_OPEN 在它上面只取库存物料；P72 应收暂估取全部行
+CREATE OR REPLACE FUNCTION "MTC_CA_F_SALES_OPEN" (IN d DATE)
 RETURNS TABLE ("ObjType" NVARCHAR(20), "DocEntry" INTEGER, "LineNum" INTEGER, "DocDate" DATE, "CardCode" NVARCHAR(50),
                "CustType" NVARCHAR(20), "IsSample" NVARCHAR(1), "ItemCode" NVARCHAR(50),
-               "DocQty" DECIMAL(19,6), "InvQty" DECIMAL(19,6), "RetQty" DECIMAL(19,6), "OpenQty" DECIMAL(19,6))
+               "DocQty" DECIMAL(19,6), "InvQty" DECIMAL(19,6), "RetQty" DECIMAL(19,6), "OpenQty" DECIMAL(19,6), "InvntItem" NVARCHAR(1))
 LANGUAGE SQLSCRIPT READS SQL DATA AS
 BEGIN
     DECLARE smpSt NVARCHAR(500);
@@ -161,13 +163,28 @@ BEGIN
     SELECT S."ObjType", S."DocEntry", S."LineNum", S."DocDate", S."CardCode",
            T."CustType", CASE WHEN LOCATE(:smpSt, ',' || T."BusiType" || ',') > 0 THEN 'Y' ELSE 'N' END AS "IsSample", S."ItemCode",
            S."Sign" * S."Quantity" AS "DocQty", IFNULL(N1."Qty", 0) AS "InvQty", IFNULL(N2."Qty", 0) AS "RetQty",
-           S."Sign" * (S."Quantity" - IFNULL(N1."Qty", 0) - IFNULL(N2."Qty", 0)) AS "OpenQty"
+           S."Sign" * (S."Quantity" - IFNULL(N1."Qty", 0) - IFNULL(N2."Qty", 0)) AS "OpenQty",
+           CAST(IFNULL(I."InvntItem", 'N') AS NVARCHAR(1)) AS "InvntItem"
       FROM :src S
-      JOIN "OITM" I ON I."ItemCode" = S."ItemCode" AND I."InvntItem" = 'Y'
+      LEFT JOIN "OITM" I ON I."ItemCode" = S."ItemCode"
       LEFT JOIN :salType T ON T."Name" = S."U_SalOrdType"
       LEFT JOIN :nxt N1 ON N1."K" = 'INV' AND TO_NVARCHAR(N1."BaseType") = S."ObjType" AND N1."BaseEntry" = S."DocEntry" AND N1."BaseLine" = S."LineNum"
       LEFT JOIN :nxt N2 ON N2."K" = 'RET' AND TO_NVARCHAR(N2."BaseType") = S."ObjType" AND N2."BaseEntry" = S."DocEntry" AND N2."BaseLine" = S."LineNum"
      WHERE ABS(S."Quantity" - IFNULL(N1."Qty", 0) - IFNULL(N2."Qty", 0)) > 0.000001;
+END
+@@
+-- 发出商品（P71 和 PRE-27 共用；放在这里是因为 08 比 16 先部署）
+-- 截至某日（含）已交货未开票的库存物料交货 / 独立退货行（口径同 CO6103），P71 用它取期末和期初（上期末）两份（用户 2026-10-15 对账列示期初 / 本期 / 期末）
+-- 2026-12-01 改为在 F_SALES_OPEN 上只取库存物料，结果不变
+CREATE OR REPLACE FUNCTION "MTC_CA_F_GOODS_OPEN" (IN d DATE)
+RETURNS TABLE ("ObjType" NVARCHAR(20), "DocEntry" INTEGER, "LineNum" INTEGER, "DocDate" DATE, "CardCode" NVARCHAR(50),
+               "CustType" NVARCHAR(20), "IsSample" NVARCHAR(1), "ItemCode" NVARCHAR(50),
+               "DocQty" DECIMAL(19,6), "InvQty" DECIMAL(19,6), "RetQty" DECIMAL(19,6), "OpenQty" DECIMAL(19,6))
+LANGUAGE SQLSCRIPT READS SQL DATA AS
+BEGIN
+    RETURN SELECT "ObjType", "DocEntry", "LineNum", "DocDate", "CardCode", "CustType", "IsSample", "ItemCode",
+                  "DocQty", "InvQty", "RetQty", "OpenQty"
+             FROM "MTC_CA_F_SALES_OPEN"(:d) WHERE "InvntItem" = 'Y';
 END
 @@
 -- 截至某日（含）交货 / 独立退货行的后续消耗：开票（INV 应收发票、RIN 应收贷项）、基于交货的退货（RET），取消单数量反号、经原单找到交货 / 退货行。
@@ -567,6 +584,7 @@ BEGIN
     -- PRE-27 销售单据没有客户类型（U_SalOrdType 在 @MTC_SALORDTYPE 中找不到，或 U_CustType 不是参数 CUST_DOM / CUST_EXP，默认 国内客户 / 国外客户）：
     --        DN03 取不到 6401 科目、AR03/AR04 不计提、样品 DN02/DN04 不生成（用户 2026-10-15 阻断）。
     --        范围：本期交货 / 退货 / 应收发票 / 贷项的库存物料行，以及截至期末仍未开票的交货 / 独立退货行
+    --        （2026-12-01 未开票行含非库存物料：AR01 / AR02 应收暂估同样按客户类型分国内 / 国外）
     st27 = SELECT "Name", MAX("U_CustType") AS "CustType" FROM "@MTC_SALORDTYPE" GROUP BY "Name";
     doc27 = SELECT '15' AS "ObjType", M."DocNum", M."DocEntry", M."U_SalOrdType", TO_DATE(M."DocDate") AS "DocDate"
               FROM "ODLN" M WHERE M."CANCELED" <> 'C'
@@ -577,7 +595,7 @@ BEGIN
             UNION SELECT '16', D."DocEntry" FROM "RDN1" D JOIN "OITM" I ON I."ItemCode" = D."ItemCode" AND I."InvntItem" = 'Y'
             UNION SELECT '13', D."DocEntry" FROM "INV1" D JOIN "OITM" I ON I."ItemCode" = D."ItemCode" AND I."InvntItem" = 'Y'
             UNION SELECT '14', D."DocEntry" FROM "RIN1" D JOIN "OITM" I ON I."ItemCode" = D."ItemCode" AND I."InvntItem" = 'Y';
-    open27 = SELECT DISTINCT "ObjType", "DocEntry" FROM "MTC_CA_F_GOODS_OPEN"(:d1);
+    open27 = SELECT DISTINCT "ObjType", "DocEntry" FROM "MTC_CA_F_SALES_OPEN"(:d1);
     t27 = SELECT D."ObjType" || '-DocNum ' || D."DocNum" AS "KeyCode",
                  '销售订单类型 ' || IFNULL(D."U_SalOrdType", '空')
                  || CASE WHEN T."Name" IS NULL THEN ' 在 @MTC_SALORDTYPE 中没有' ELSE ' 的客户类型为 ' || IFNULL(T."CustType", '空') END
@@ -671,6 +689,64 @@ BEGIN
            WHERE F."RunId" = :RunId AND F."Src" = 'PDN' AND F."OrderEntry" IS NOT NULL
              AND TO_DATE(I."DocDate") NOT BETWEEN :d0 AND :d1;
     CALL "MTC_CA_P_CHECK_PUT"(:RunId, 'PRE-31', :t31, NULL);
+
+    -- PRE-32 交货 / 退货行手工关闭（用户 2026-12-01，只警告）：B1 里行已关闭（LineStatus = C），但按开票、退货算到今天仍有未清数量，
+    --   也就是没开票、没退货就被关掉了（含整张单据关闭）。发出商品、AR01–AR04 不看行状态，只按单据日期截止，这类行会一直被计提、
+    --   140601 一直挂账。用户说明不会出现。只列交货日期在本期末及以前的行（已进入本期计提范围的）
+    t32 = SELECT O."ObjType" || '-DocNum ' || TO_NVARCHAR(IFNULL(D."DocNum", R."DocNum")) || '-LineNum ' || TO_NVARCHAR(O."LineNum") AS "KeyCode",
+                 CASE O."ObjType" WHEN '15' THEN '交货' ELSE '销售退货' END || '行已关闭（' || TO_NVARCHAR(O."DocDate", 'YYYY-MM-DD') || '），物料 '
+                 || IFNULL(O."ItemCode", '') || '，数量 ' || TO_NVARCHAR(ROUND(O."DocQty", 4)) || '，已开票 ' || TO_NVARCHAR(ROUND(O."InvQty", 4))
+                 || '，已退货 ' || TO_NVARCHAR(ROUND(O."RetQty", 4)) || '，仍未清 ' || TO_NVARCHAR(ROUND(O."OpenQty", 4))
+                 || '：没开票、没退货就关闭了，发出商品和应收 / 成本暂估会一直计提这一行' AS "Info"
+            FROM "MTC_CA_F_SALES_OPEN"(CURRENT_DATE) O
+            LEFT JOIN "DLN1" DL ON O."ObjType" = '15' AND DL."DocEntry" = O."DocEntry" AND DL."LineNum" = O."LineNum"
+            LEFT JOIN "ODLN" D ON O."ObjType" = '15' AND D."DocEntry" = O."DocEntry"
+            LEFT JOIN "RDN1" RL ON O."ObjType" = '16' AND RL."DocEntry" = O."DocEntry" AND RL."LineNum" = O."LineNum"
+            LEFT JOIN "ORDN" R ON O."ObjType" = '16' AND R."DocEntry" = O."DocEntry"
+           WHERE O."DocDate" <= :d1 AND IFNULL(DL."LineStatus", RL."LineStatus") = 'C'
+             -- 有退货请求的交货行由 PRE-33 报（经退货请求退货后 B1 关闭交货行，新框架没认这种退货）
+             AND NOT EXISTS (SELECT 1 FROM "ORRR" QH JOIN "RRR1" QL ON QL."DocEntry" = QH."DocEntry"
+                              WHERE O."ObjType" = '15' AND QH."CANCELED" = 'N' AND QL."BaseType" = 15
+                                AND QL."BaseEntry" = O."DocEntry" AND QL."BaseLine" = O."LineNum");
+    CALL "MTC_CA_P_CHECK_PUT"(:RunId, 'PRE-32', :t32, NULL);
+
+    -- PRE-33 退货请求（用户 2026-12-01，只警告）：业务会用 退货请求（ORRR，基于交货）→ 销售退货（ORDN，行 BaseType = 234000031）。
+    --   发出商品、AR01–AR04 只认基于交货的退货（BaseType = 15），经退货请求的退货不冲减原交货，所以：
+    --   ① 截至期末退货请求未清（货还没退回）：原交货仍按未清计提，这是对的，列出来提醒；
+    --   ② 截至期末已经经退货请求做了销售退货：原交货行仍按未清计提，退货行当成独立退货（负数）计提，两行一直挂着，
+    --      成本上退货按 U_Base* 找原交货（没有时按维护价 / 加权价，PRE-04），和原交货成本可能不一致。
+    --   只看截至期末仍在计提范围（F_SALES_OPEN）的行；退货请求、退货的取消按当前状态判断
+    so33 = SELECT "ObjType", "DocEntry", "LineNum" FROM "MTC_CA_F_SALES_OPEN"(:d1);
+    rq33 = SELECT QH."DocNum" AS "ReqNum", QL."DocEntry" AS "ReqEntry", QL."LineNum" AS "ReqLine", QL."BaseEntry" AS "DlnEntry", QL."BaseLine" AS "DlnLine",
+                  QL."ItemCode", QL."Quantity" AS "ReqQty", QL."LineStatus", TO_DATE(QH."DocDate") AS "ReqDate"
+             FROM "ORRR" QH JOIN "RRR1" QL ON QL."DocEntry" = QH."DocEntry"
+            WHERE QH."CANCELED" = 'N' AND QL."BaseType" = 15 AND QH."DocDate" <= :d1;
+    rt33 = SELECT RH."DocNum" AS "RetNum", RL."DocEntry" AS "RetEntry", RL."LineNum" AS "RetLine", RL."BaseEntry" AS "ReqEntry", RL."BaseLine" AS "ReqLine",
+                  RL."Quantity" AS "Qty", TO_DATE(RH."DocDate") AS "RetDate"
+             FROM "ORDN" RH JOIN "RDN1" RL ON RL."DocEntry" = RH."DocEntry"
+            WHERE RH."CANCELED" = 'N' AND RL."BaseType" = 234000031;
+    t33 = SELECT '15-DocNum ' || TO_NVARCHAR(D."DocNum") || '-LineNum ' || TO_NVARCHAR(Q."DlnLine") AS "KeyCode",
+                 '退货请求 DocNum ' || TO_NVARCHAR(Q."ReqNum") || '（' || TO_NVARCHAR(Q."ReqDate", 'YYYY-MM-DD') || '）物料 ' || IFNULL(Q."ItemCode", '')
+                 || ' 申请退 ' || TO_NVARCHAR(ROUND(Q."ReqQty", 4)) || '，截至期末已退 ' || TO_NVARCHAR(ROUND(IFNULL(R."Qty1", 0), 4))
+                 || '：退货请求未清，货还没退回，原交货仍按未清计提（发出商品、AR01–AR04）' AS "Info"
+            FROM :rq33 Q
+            JOIN "ODLN" D ON D."DocEntry" = Q."DlnEntry"
+            LEFT JOIN (SELECT "ReqEntry", "ReqLine", SUM(CASE WHEN "RetDate" <= :d1 THEN "Qty" ELSE 0 END) AS "Qty1", SUM("Qty") AS "QtyAll"
+                         FROM :rt33 GROUP BY "ReqEntry", "ReqLine") R ON R."ReqEntry" = Q."ReqEntry" AND R."ReqLine" = Q."ReqLine"
+           WHERE Q."ReqQty" - IFNULL(R."Qty1", 0) > 0.000001
+             AND (Q."LineStatus" = 'O' OR IFNULL(R."QtyAll", 0) > IFNULL(R."Qty1", 0))
+             AND EXISTS (SELECT 1 FROM :so33 S WHERE S."ObjType" = '15' AND S."DocEntry" = Q."DlnEntry" AND S."LineNum" = Q."DlnLine")
+          UNION ALL
+          SELECT '16-DocNum ' || TO_NVARCHAR(T."RetNum") || '-LineNum ' || TO_NVARCHAR(T."RetLine"),
+                 '销售退货（' || TO_NVARCHAR(T."RetDate", 'YYYY-MM-DD') || '）基于退货请求 DocNum ' || TO_NVARCHAR(Q."ReqNum") || '，原交货 15-DocNum '
+                 || TO_NVARCHAR(D."DocNum") || '-LineNum ' || TO_NVARCHAR(Q."DlnLine") || '，物料 ' || IFNULL(Q."ItemCode", '') || '，退 ' || TO_NVARCHAR(ROUND(T."Qty", 4))
+                 || '：没有冲减原交货，原交货仍按未清计提、这行按独立退货（负数）计提，两行一直挂着；退货成本按 U_Base* 找原交货，没有时按维护价 / 加权价'
+            FROM :rt33 T
+            JOIN :rq33 Q ON Q."ReqEntry" = T."ReqEntry" AND Q."ReqLine" = T."ReqLine"
+            JOIN "ODLN" D ON D."DocEntry" = Q."DlnEntry"
+           WHERE T."RetDate" <= :d1
+             AND EXISTS (SELECT 1 FROM :so33 S WHERE S."ObjType" = '16' AND S."DocEntry" = T."RetEntry" AND S."LineNum" = T."RetLine");
+    CALL "MTC_CA_P_CHECK_PUT"(:RunId, 'PRE-33', :t33, NULL);
 
     SELECT COUNT(*) INTO BlockCnt FROM "MTC_CA_R_CHECK" WHERE "RunId" = :RunId AND "Stage" = 'PRE' AND "Result" = 'FAIL';
 END

@@ -4,7 +4,7 @@
 --   参数：账期 OFPR.Code、F 正式 / S 模拟、模拟场景（正式为空串）、用户、发起方 USER / AI
 --   返回：Code 0 成功 / -1 参数或运行错误 / -2 计算前检查阻断 / -3 未收敛；Msg；RunId
 -- 步骤：P00 准备 → P20 快照 → P10 计算前检查 → P30 初始化与固定价格 →（模拟）P31 场景假设 → P40 迭代 → P50 定稿
---       → P60 计算后校验与指标快照 → P65 新旧比对 → P71 发出商品 → P73 应付暂估 → P74 应付暂估凭证 → P70 凭证 → P75 凭证校验 → P80 收尾
+--       → P60 计算后校验与指标快照 → P65 新旧比对 → P71 发出商品 → P72 应收暂估 → P73 应付暂估 → P74 应付暂估凭证 → P70 凭证 → P75 凭证校验 → P80 收尾
 -- 未收敛：不定稿、不出凭证，上一次成功运行的结果保留，迭代日志 MTC_CA_RUN_ITER / MTC_CA_RUN_ITER_ITEM 保留供排查；
 --   参数 KEEP_NOCONV = Y（默认，2026-10-29）时本次快照和最后一轮的中间结果也保留（运行状态 NOCONV，下次同类运行成功时删掉），N 时删除。
 --   P40 及以后出错（运行状态 FAIL，2026-10-30）同样按 KEEP_NOCONV 保留快照和出错前最后一次提交的中间结果（P40 每轮提交）。
@@ -152,11 +152,15 @@ BEGIN
     COMMIT;
     CALL "MTC_CA_P_LOG_STEP"(:RunId, 'P65', 'OK', :n, '有差异的物料 / 订单数');
 
-    -- P71 发出商品与交货成本、P73 应付暂估、P74 应付暂估凭证、P70 凭证、P75 凭证与暂估校验
+    -- P71 发出商品与交货成本、P72 应收暂估 AR01 / AR02（2026-12-01）、P73 应付暂估、P74 应付暂估凭证、P70 凭证、P75 凭证与暂估校验
     CALL "MTC_CA_P_LOG_STEP"(:RunId, 'P71', 'RUNNING', NULL, NULL);
     CALL "MTC_CA_P71_SALES"(:RunId, n);
     COMMIT;
     CALL "MTC_CA_P_LOG_STEP"(:RunId, 'P71', 'OK', :n, '未清交货 / 退货行数');
+    CALL "MTC_CA_P_LOG_STEP"(:RunId, 'P72', 'RUNNING', NULL, NULL);
+    CALL "MTC_CA_P72_AR_ACCR"(:RunId, n);
+    COMMIT;
+    CALL "MTC_CA_P_LOG_STEP"(:RunId, 'P72', 'OK', :n, '应收暂估未清交货 / 退货行数（含非库存物料）');
     CALL "MTC_CA_P_LOG_STEP"(:RunId, 'P73', 'RUNNING', NULL, NULL);
     CALL "MTC_CA_P73_AP_ACCR"(:RunId, n);
     COMMIT;

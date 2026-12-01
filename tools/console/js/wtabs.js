@@ -49,7 +49,6 @@ function wtBar(){
   const box = $("#wtList");
   box.classList.toggle("one", WT.list.length < 2);
   box.innerHTML = WT.list.map(t => `<div class="wt${t === TAB ? " on" : ""}" role="tab" data-t="${esc(t)}" title="${esc(wtName(t))}"><span>${esc(wtName(t))}</span><i title="关闭页签">×</i></div>`).join("");
-  document.querySelectorAll("#tabs button[data-t]").forEach(b => b.classList.toggle("wto", WT.list.includes(b.dataset.t)));
   const on = box.querySelector(".wt.on"); if (on) on.scrollIntoView({block:"nearest", inline:"nearest"});
 }
 function wtGo(t){ TAB = t; try { localStorage.setItem("cc.tab", TAB); } catch (e) {} renderTab(); }

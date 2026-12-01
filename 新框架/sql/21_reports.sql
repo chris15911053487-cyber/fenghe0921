@@ -1,15 +1,17 @@
 -- =====================================================================
 -- 新成本框架：成本报表（用户 2026-10-30，设计稿 8.7；替代旧 MTC_RPT_CO* 报表）
--- 25 个只读存储过程 MTC_CA_RPT_00 … 24，B1 查询管理器里存 CALL "MTC_CA_RPT_xx"('[%0]', …) 打开，
--- 执行台“成本报表”页调同一批过程（actions.json rpt00 … rpt24），口径只有一套。
+-- 26 个只读存储过程 MTC_CA_RPT_00 … 25，B1 查询管理器里存 CALL "MTC_CA_RPT_xx"('[%0]', …) 打开，
+-- 执行台“成本报表”页调同一批过程（actions.json rpt00 … rpt25），口径只有一套。
 --
 -- 通用约定：
 --   · 参数全部 NVARCHAR，留空 = 全部；多个值用英文逗号（中文逗号也认）；物料编码、订单号、业务伙伴等代码按开头匹配，值前加 = 精确匹配（如 =A1）。
 --   · 账期 FcFrom / FcTo（OFPR.Code）：FcFrom 空 = 最近一个已计算账期，FcTo 空 = FcFrom。单期报表只有 Fc；对比账期 CmpFc 空 = 上期。
 --   · 取哪次运行（MTC_CA_F_RPT_RUN）：账期已生成凭单 → MTC_CA_PERIOD.PostRunId，否则 → CalcRunId（最近一次成功的正式运行）；
 --     不跟执行台顶栏所选的运行走，网页和 SAP 看到的永远一样。承接账期（BOOTSTRAP_FC）及以前取旧框架回填的历史运行（RunType H，
---     22_legacy_load.sql，用户 2026-11-02），从上线（2024-12）起连续可查；历史期 R08 / R11 / R14 / R17 / R18 没有数据，返回一行提示。
+--     22_legacy_load.sql，用户 2026-11-02），从上线（2024-12）起连续可查；历史期 R08 / R11 / R14 / R17 / R18 / R25 没有数据，返回一行提示。
 --   · STYPE 显示方式：0 汇总 / 1 明细 / 2… 各报表在头注释里写明。NonZero = Y 只显示有数量或金额的行。
+--   · 金额、数量输出一律 CAST(ROUND(x, s) AS DECIMAL(19,s))：HANA 把 DECIMAL 转成更少小数位时截断不四舍五入，结果表存 6 位小数，
+--     直接 CAST 会少一分（用户 2026-11-23：2026-09 回填 1,880 张订单完工成本各少 0.01）。新写的报表照此。
 --   · 四项成本要素：材料 / 人工 / 制造 / 委外；列名用“·”分组（执行台拆成两行表头）。
 --   · 过程只读（READS SQL DATA），只返回一个结果集，不写任何表；执行台在只读事务里 CALL。
 --   · 业务口径参数（委外订单类型、样品销售类型、国内 / 国外客户）一律读 MTC_CA_C_PARAM，不写死。
@@ -233,30 +235,30 @@ BEGIN
                CASE WHEN :st = '0' THEN MAX("Lv") END AS "层级",
                CAST(SUM("BQ") AS DECIMAL(19,6)) AS "期初·数量",
                CAST(SUM("BMat" + "BLab" + "BMfg" + "BSub") / NULLIF(CASE WHEN :st = '0' THEN SUM("BQ") END, 0) AS DECIMAL(19,6)) AS "期初·单价",
-               CAST(SUM("BMat" + "BLab" + "BMfg" + "BSub") AS DECIMAL(19,2)) AS "期初·金额",
-               CAST(SUM("BMat") AS DECIMAL(19,2)) AS "期初·材料", CAST(SUM("BLab") AS DECIMAL(19,2)) AS "期初·人工",
-               CAST(SUM("BMfg") AS DECIMAL(19,2)) AS "期初·制造", CAST(SUM("BSub") AS DECIMAL(19,2)) AS "期初·委外",
+               CAST(ROUND(SUM("BMat" + "BLab" + "BMfg" + "BSub"), 2) AS DECIMAL(19,2)) AS "期初·金额",
+               CAST(ROUND(SUM("BMat"), 2) AS DECIMAL(19,2)) AS "期初·材料", CAST(ROUND(SUM("BLab"), 2) AS DECIMAL(19,2)) AS "期初·人工",
+               CAST(ROUND(SUM("BMfg"), 2) AS DECIMAL(19,2)) AS "期初·制造", CAST(ROUND(SUM("BSub"), 2) AS DECIMAL(19,2)) AS "期初·委外",
                CAST(SUM("IQ") AS DECIMAL(19,6)) AS "入库·数量",
                CAST(SUM("IMat" + "ILab" + "IMfg" + "ISub") / NULLIF(CASE WHEN :st = '0' THEN SUM("IQ") END, 0) AS DECIMAL(19,6)) AS "入库·单价",
-               CAST(SUM("IMat" + "ILab" + "IMfg" + "ISub") AS DECIMAL(19,2)) AS "入库·金额",
-               CAST(SUM("IMat") AS DECIMAL(19,2)) AS "入库·材料", CAST(SUM("ILab") AS DECIMAL(19,2)) AS "入库·人工",
-               CAST(SUM("IMfg") AS DECIMAL(19,2)) AS "入库·制造", CAST(SUM("ISub") AS DECIMAL(19,2)) AS "入库·委外",
+               CAST(ROUND(SUM("IMat" + "ILab" + "IMfg" + "ISub"), 2) AS DECIMAL(19,2)) AS "入库·金额",
+               CAST(ROUND(SUM("IMat"), 2) AS DECIMAL(19,2)) AS "入库·材料", CAST(ROUND(SUM("ILab"), 2) AS DECIMAL(19,2)) AS "入库·人工",
+               CAST(ROUND(SUM("IMfg"), 2) AS DECIMAL(19,2)) AS "入库·制造", CAST(ROUND(SUM("ISub"), 2) AS DECIMAL(19,2)) AS "入库·委外",
                CAST(SUM("OQ") AS DECIMAL(19,6)) AS "出库·数量",
                CAST(SUM("OMat" + "OLab" + "OMfg" + "OSub") / NULLIF(CASE WHEN :st = '0' THEN SUM("OQ") END, 0) AS DECIMAL(19,6)) AS "出库·单价",
-               CAST(SUM("OMat" + "OLab" + "OMfg" + "OSub") AS DECIMAL(19,2)) AS "出库·金额",
-               CAST(SUM("OMat") AS DECIMAL(19,2)) AS "出库·材料", CAST(SUM("OLab") AS DECIMAL(19,2)) AS "出库·人工",
-               CAST(SUM("OMfg") AS DECIMAL(19,2)) AS "出库·制造", CAST(SUM("OSub") AS DECIMAL(19,2)) AS "出库·委外",
+               CAST(ROUND(SUM("OMat" + "OLab" + "OMfg" + "OSub"), 2) AS DECIMAL(19,2)) AS "出库·金额",
+               CAST(ROUND(SUM("OMat"), 2) AS DECIMAL(19,2)) AS "出库·材料", CAST(ROUND(SUM("OLab"), 2) AS DECIMAL(19,2)) AS "出库·人工",
+               CAST(ROUND(SUM("OMfg"), 2) AS DECIMAL(19,2)) AS "出库·制造", CAST(ROUND(SUM("OSub"), 2) AS DECIMAL(19,2)) AS "出库·委外",
                CAST(SUM("EQ") AS DECIMAL(19,6)) AS "期末·数量",
                CAST(SUM("EMat" + "ELab" + "EMfg" + "ESub") / NULLIF(CASE WHEN :st = '0' THEN SUM("EQ") END, 0) AS DECIMAL(19,6)) AS "期末·单价",
-               CAST(SUM("EMat" + "ELab" + "EMfg" + "ESub") AS DECIMAL(19,2)) AS "期末·金额",
-               CAST(SUM("EMat") AS DECIMAL(19,2)) AS "期末·材料", CAST(SUM("ELab") AS DECIMAL(19,2)) AS "期末·人工",
-               CAST(SUM("EMfg") AS DECIMAL(19,2)) AS "期末·制造", CAST(SUM("ESub") AS DECIMAL(19,2)) AS "期末·委外",
-               CAST(SUM("CPur") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·采购", CAST(SUM("CPrd") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·生产入库",
-               CAST(SUM("CIss") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·生产领用", CAST(SUM("CWw") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·委外发出",
-               CAST(SUM("CSal") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·销售及退货", CAST(SUM("CTrf") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·形态转换",
-               CAST(SUM("CMov") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·转储", CAST(SUM("COth") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·其他出入库",
-               CAST(SUM("CCnt") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·盘点", CAST(SUM("CRev") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·重估及差异",
-               CAST(SUM("CTail") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·尾差结转",
+               CAST(ROUND(SUM("EMat" + "ELab" + "EMfg" + "ESub"), 2) AS DECIMAL(19,2)) AS "期末·金额",
+               CAST(ROUND(SUM("EMat"), 2) AS DECIMAL(19,2)) AS "期末·材料", CAST(ROUND(SUM("ELab"), 2) AS DECIMAL(19,2)) AS "期末·人工",
+               CAST(ROUND(SUM("EMfg"), 2) AS DECIMAL(19,2)) AS "期末·制造", CAST(ROUND(SUM("ESub"), 2) AS DECIMAL(19,2)) AS "期末·委外",
+               CAST(ROUND(SUM("CPur"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·采购", CAST(ROUND(SUM("CPrd"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·生产入库",
+               CAST(ROUND(SUM("CIss"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·生产领用", CAST(ROUND(SUM("CWw"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·委外发出",
+               CAST(ROUND(SUM("CSal"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·销售及退货", CAST(ROUND(SUM("CTrf"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·形态转换",
+               CAST(ROUND(SUM("CMov"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·转储", CAST(ROUND(SUM("COth"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·其他出入库",
+               CAST(ROUND(SUM("CCnt"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·盘点", CAST(ROUND(SUM("CRev"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·重估及差异",
+               CAST(ROUND(SUM("CTail"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·尾差结转",
                "SK"
           FROM :base2
          GROUP BY "KCode", "SK";
@@ -350,7 +352,7 @@ BEGIN
                CAST(NULL AS INTEGER) AS "行号", CAST(NULL AS NVARCHAR(10)) AS "交易类型", CAST(NULL AS NVARCHAR(20)) AS "业务类型", CAST(NULL AS NVARCHAR(8)) AS "仓库",
                CAST(NULL AS NVARCHAR(50)) AS "订单号 Num", CAST(NULL AS NVARCHAR(10)) AS "订单类型",
                CAST(NULL AS DECIMAL(19,6)) AS "入库·数量", CAST(NULL AS DECIMAL(19,2)) AS "入库·金额", CAST(NULL AS DECIMAL(19,6)) AS "出库·数量", CAST(NULL AS DECIMAL(19,2)) AS "出库·金额",
-               CAST(B."Q" AS DECIMAL(19,6)) AS "结存·数量", CAST(B."A" AS DECIMAL(19,2)) AS "结存·金额",
+               CAST(B."Q" AS DECIMAL(19,6)) AS "结存·数量", CAST(ROUND(B."A", 2) AS DECIMAL(19,2)) AS "结存·金额",
                CAST(NULL AS DECIMAL(19,2)) AS "本行·材料", CAST(NULL AS DECIMAL(19,2)) AS "本行·人工", CAST(NULL AS DECIMAL(19,2)) AS "本行·制造", CAST(NULL AS DECIMAL(19,2)) AS "本行·委外",
                CAST(NULL AS NVARCHAR(200)) AS "定价来源", '0000-00' AS "SF", CAST(NULL AS DATE) AS "SD", CAST(-1 AS BIGINT) AS "SL"
           FROM :beg B
@@ -359,10 +361,10 @@ BEGIN
         UNION ALL
         SELECT B."FcCode", B."ItemCode", B."DocDate", B."ObjType", B."DocNum", B."LineNum", B."TransCode", B."BusiType", B."WhsCode",
                B."OrderNum", B."WorType",
-               CASE WHEN B."Dir" = 'I' THEN CAST(B."Qty" AS DECIMAL(19,6)) END, CASE WHEN B."Dir" = 'I' THEN CAST(B."Amount" AS DECIMAL(19,2)) END,
-               CASE WHEN B."Dir" = 'O' THEN CAST(-B."Qty" AS DECIMAL(19,6)) END, CASE WHEN B."Dir" = 'O' THEN CAST(-B."Amount" AS DECIMAL(19,2)) END,
-               CAST(B."BalQ" AS DECIMAL(19,6)), CAST(B."BalA" AS DECIMAL(19,2)),
-               CAST(B."MatAmt" AS DECIMAL(19,2)), CAST(B."LabAmt" AS DECIMAL(19,2)), CAST(B."MfgAmt" AS DECIMAL(19,2)), CAST(B."SubAmt" AS DECIMAL(19,2)),
+               CASE WHEN B."Dir" = 'I' THEN CAST(B."Qty" AS DECIMAL(19,6)) END, CASE WHEN B."Dir" = 'I' THEN CAST(ROUND(B."Amount", 2) AS DECIMAL(19,2)) END,
+               CASE WHEN B."Dir" = 'O' THEN CAST(-B."Qty" AS DECIMAL(19,6)) END, CASE WHEN B."Dir" = 'O' THEN CAST(ROUND(-B."Amount", 2) AS DECIMAL(19,2)) END,
+               CAST(B."BalQ" AS DECIMAL(19,6)), CAST(ROUND(B."BalA", 2) AS DECIMAL(19,2)),
+               CAST(ROUND(B."MatAmt", 2) AS DECIMAL(19,2)), CAST(ROUND(B."LabAmt", 2) AS DECIMAL(19,2)), CAST(ROUND(B."MfgAmt", 2) AS DECIMAL(19,2)), CAST(ROUND(B."SubAmt", 2) AS DECIMAL(19,2)),
                B."PriceSrc", B."FcCode", B."DocDate", B."LineId"
           FROM :bal B
          WHERE (:nTr = 0 OR EXISTS (SELECT 1 FROM :lTr X WHERE B."TransCode" = X."V"))
@@ -410,17 +412,17 @@ BEGIN
                M."ItemCode" AS "材料",
                CASE WHEN M."ItemCode" = '#SUBFEE' THEN '委外加工费' ELSE I."ItemName" END AS "材料名称",
                CAST(M."OpenIssQty" AS DECIMAL(19,6)) AS "期初·累计领料数量",
-               CAST(M."OpenIssMat" + M."OpenIssLab" + M."OpenIssMfg" + M."OpenIssSub" - M."OpenCarMat" - M."OpenCarLab" - M."OpenCarMfg" - M."OpenCarSub" AS DECIMAL(19,2)) AS "期初·在产品",
+               CAST(ROUND(M."OpenIssMat" + M."OpenIssLab" + M."OpenIssMfg" + M."OpenIssSub" - M."OpenCarMat" - M."OpenCarLab" - M."OpenCarMfg" - M."OpenCarSub", 2) AS DECIMAL(19,2)) AS "期初·在产品",
                CAST(M."IssQty" AS DECIMAL(19,6)) AS "本期领料·数量",
-               CAST(M."IssMat" + M."IssLab" + M."IssMfg" + M."IssSub" AS DECIMAL(19,2)) AS "本期领料·金额",
+               CAST(ROUND(M."IssMat" + M."IssLab" + M."IssMfg" + M."IssSub", 2) AS DECIMAL(19,2)) AS "本期领料·金额",
                CAST(M."Ratio" AS DECIMAL(19,6)) AS "结转比例",
-               CAST(M."CarMat" AS DECIMAL(19,2)) AS "完工转出·材料", CAST(M."CarLab" AS DECIMAL(19,2)) AS "完工转出·人工",
-               CAST(M."CarMfg" AS DECIMAL(19,2)) AS "完工转出·制造", CAST(M."CarSub" AS DECIMAL(19,2)) AS "完工转出·委外",
-               CAST(M."CarMat" + M."CarLab" + M."CarMfg" + M."CarSub" AS DECIMAL(19,2)) AS "完工转出·合计",
-               CAST(M."ClsMat" + M."ClsLab" + M."ClsMfg" + M."ClsSub" AS DECIMAL(19,2)) AS "关单差异",
-               CAST(M."WipMat" AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(M."WipLab" AS DECIMAL(19,2)) AS "期末在产品·人工",
-               CAST(M."WipMfg" AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(M."WipSub" AS DECIMAL(19,2)) AS "期末在产品·委外",
-               CAST(M."WipMat" + M."WipLab" + M."WipMfg" + M."WipSub" AS DECIMAL(19,2)) AS "期末在产品·合计"
+               CAST(ROUND(M."CarMat", 2) AS DECIMAL(19,2)) AS "完工转出·材料", CAST(ROUND(M."CarLab", 2) AS DECIMAL(19,2)) AS "完工转出·人工",
+               CAST(ROUND(M."CarMfg", 2) AS DECIMAL(19,2)) AS "完工转出·制造", CAST(ROUND(M."CarSub", 2) AS DECIMAL(19,2)) AS "完工转出·委外",
+               CAST(ROUND(M."CarMat" + M."CarLab" + M."CarMfg" + M."CarSub", 2) AS DECIMAL(19,2)) AS "完工转出·合计",
+               CAST(ROUND(M."ClsMat" + M."ClsLab" + M."ClsMfg" + M."ClsSub", 2) AS DECIMAL(19,2)) AS "关单差异",
+               CAST(ROUND(M."WipMat", 2) AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(ROUND(M."WipLab", 2) AS DECIMAL(19,2)) AS "期末在产品·人工",
+               CAST(ROUND(M."WipMfg", 2) AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(ROUND(M."WipSub", 2) AS DECIMAL(19,2)) AS "期末在产品·委外",
+               CAST(ROUND(M."WipMat" + M."WipLab" + M."WipMfg" + M."WipSub", 2) AS DECIMAL(19,2)) AS "期末在产品·合计"
           FROM :ord O
           JOIN "MTC_CA_R_ORDER_MAT" M ON M."RunId" = O."RunId" AND M."OrderType" = O."OrderType" AND M."OrderEntry" = O."OrderEntry"
           LEFT JOIN "OITM" I ON I."ItemCode" = M."ItemCode"
@@ -438,22 +440,22 @@ BEGIN
                O."ItemCode" AS "产品", O."ItemName" AS "产品名称", O."Grp" AS "物料组", O."iLevel" AS "层级", O."CardCode" AS "委外供应商",
                O."StatusAtEnd" AS "期末状态", O."ClosedInFc" AS "按关单处理",
                CAST(O."PlannedQty" AS DECIMAL(19,6)) AS "计划数", CAST(O."PrevRecvQty" AS DECIMAL(19,6)) AS "上期累计完工", CAST(O."RecvQty" AS DECIMAL(19,6)) AS "本期完工",
-               CAST(IFNULL(M."BMat", 0) AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(IFNULL(M."BLab", 0) AS DECIMAL(19,2)) AS "期初在产品·人工",
-               CAST(IFNULL(M."BMfg", 0) AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(IFNULL(M."BSub", 0) AS DECIMAL(19,2)) AS "期初在产品·委外",
-               CAST(IFNULL(M."BMat" + M."BLab" + M."BMfg" + M."BSub", 0) AS DECIMAL(19,2)) AS "期初在产品·合计",
-               CAST(IFNULL(M."IMat", 0) AS DECIMAL(19,2)) AS "本期投入·材料", CAST(IFNULL(M."ILab", 0) AS DECIMAL(19,2)) AS "本期投入·人工",
-               CAST(IFNULL(M."IMfg", 0) AS DECIMAL(19,2)) AS "本期投入·制造", CAST(IFNULL(M."ISub", 0) AS DECIMAL(19,2)) AS "本期投入·委外",
-               CAST(IFNULL(M."IMat" + M."ILab" + M."IMfg" + M."ISub", 0) AS DECIMAL(19,2)) AS "本期投入·合计",
-               CAST(O."AllocLab" AS DECIMAL(19,2)) AS "本级分摊·人工", CAST(O."AllocMfg" AS DECIMAL(19,2)) AS "本级分摊·制造",
-               CAST(O."CostMat" AS DECIMAL(19,2)) AS "完工转出·材料", CAST(O."CostLab" AS DECIMAL(19,2)) AS "完工转出·人工",
-               CAST(O."CostMfg" AS DECIMAL(19,2)) AS "完工转出·制造", CAST(O."CostSub" AS DECIMAL(19,2)) AS "完工转出·委外",
-               CAST(O."CostAmt" AS DECIMAL(19,2)) AS "完工转出·合计", CAST(O."UnitCost" AS DECIMAL(19,6)) AS "完工转出·单位成本",
-               CAST(O."CloseDifAmt" AS DECIMAL(19,2)) AS "关单差异",
-               CAST(IFNULL(M."WMat", 0) AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(IFNULL(M."WLab", 0) AS DECIMAL(19,2)) AS "期末在产品·人工",
-               CAST(IFNULL(M."WMfg", 0) AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(IFNULL(M."WSub", 0) AS DECIMAL(19,2)) AS "期末在产品·委外",
-               CAST(O."WipAmt" AS DECIMAL(19,2)) AS "期末在产品·合计",
-               CAST(IFNULL(M."BMat" + M."BLab" + M."BMfg" + M."BSub", 0) + IFNULL(M."IMat" + M."ILab" + M."IMfg" + M."ISub", 0) + O."AllocLab" + O."AllocMfg"
-                    - O."CostAmt" - O."CloseDifAmt" - O."WipAmt" AS DECIMAL(19,2)) AS "勾稽差额"
+               CAST(ROUND(IFNULL(M."BMat", 0), 2) AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(ROUND(IFNULL(M."BLab", 0), 2) AS DECIMAL(19,2)) AS "期初在产品·人工",
+               CAST(ROUND(IFNULL(M."BMfg", 0), 2) AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(ROUND(IFNULL(M."BSub", 0), 2) AS DECIMAL(19,2)) AS "期初在产品·委外",
+               CAST(ROUND(IFNULL(M."BMat" + M."BLab" + M."BMfg" + M."BSub", 0), 2) AS DECIMAL(19,2)) AS "期初在产品·合计",
+               CAST(ROUND(IFNULL(M."IMat", 0), 2) AS DECIMAL(19,2)) AS "本期投入·材料", CAST(ROUND(IFNULL(M."ILab", 0), 2) AS DECIMAL(19,2)) AS "本期投入·人工",
+               CAST(ROUND(IFNULL(M."IMfg", 0), 2) AS DECIMAL(19,2)) AS "本期投入·制造", CAST(ROUND(IFNULL(M."ISub", 0), 2) AS DECIMAL(19,2)) AS "本期投入·委外",
+               CAST(ROUND(IFNULL(M."IMat" + M."ILab" + M."IMfg" + M."ISub", 0), 2) AS DECIMAL(19,2)) AS "本期投入·合计",
+               CAST(ROUND(O."AllocLab", 2) AS DECIMAL(19,2)) AS "本级分摊·人工", CAST(ROUND(O."AllocMfg", 2) AS DECIMAL(19,2)) AS "本级分摊·制造",
+               CAST(ROUND(O."CostMat", 2) AS DECIMAL(19,2)) AS "完工转出·材料", CAST(ROUND(O."CostLab", 2) AS DECIMAL(19,2)) AS "完工转出·人工",
+               CAST(ROUND(O."CostMfg", 2) AS DECIMAL(19,2)) AS "完工转出·制造", CAST(ROUND(O."CostSub", 2) AS DECIMAL(19,2)) AS "完工转出·委外",
+               CAST(ROUND(O."CostAmt", 2) AS DECIMAL(19,2)) AS "完工转出·合计", CAST(O."UnitCost" AS DECIMAL(19,6)) AS "完工转出·单位成本",
+               CAST(ROUND(O."CloseDifAmt", 2) AS DECIMAL(19,2)) AS "关单差异",
+               CAST(ROUND(IFNULL(M."WMat", 0), 2) AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(ROUND(IFNULL(M."WLab", 0), 2) AS DECIMAL(19,2)) AS "期末在产品·人工",
+               CAST(ROUND(IFNULL(M."WMfg", 0), 2) AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(ROUND(IFNULL(M."WSub", 0), 2) AS DECIMAL(19,2)) AS "期末在产品·委外",
+               CAST(ROUND(O."WipAmt", 2) AS DECIMAL(19,2)) AS "期末在产品·合计",
+               CAST(ROUND(IFNULL(M."BMat" + M."BLab" + M."BMfg" + M."BSub", 0) + IFNULL(M."IMat" + M."ILab" + M."IMfg" + M."ISub", 0) + O."AllocLab" + O."AllocMfg"
+                    - O."CostAmt" - O."CloseDifAmt" - O."WipAmt", 2) AS DECIMAL(19,2)) AS "勾稽差额"
           FROM :ord O
           LEFT JOIN :mat M ON M."RunId" = O."RunId" AND M."OrderType" = O."OrderType" AND M."OrderEntry" = O."OrderEntry"
          ORDER BY O."FcCode", O."iLevel", O."OrderType", O."OrderEntry";
@@ -472,6 +474,8 @@ END
 --       本级分摊四项合计 = 完工成本·合计（用户 2026-11-11）。
 --       入库单价 = 完工入库行（R_LINE Cat = RCPT）的金额合计 ÷ 数量合计，用来核对单位成本·合计：入库行按订单成本 × 行数量 ÷ 本期入库数分摊、
 --       尾差挤数量最大的行，正常两者只差分位；差得多说明入库行和订单成本没对上（用户 2026-11-11）。
+--       产品 × 订单加“订单日期”（B1 过账日期）、“关单日期”（B1 关闭日期，计算时订单已关闭才有；取运行快照 S_ORDER，
+--       计算后才关单的要重新计算才显示；取消的订单不显示）（用户 2026-11-23）。
 -- 勾稽：总成本 = R01 完工转出合计 = R03 生产入库（V01）；不加条件时本级分摊·制造 / 人工合计 = R06 已分配（V04）。
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE "MTC_CA_RPT_02_PRODCOST" (
@@ -488,11 +492,14 @@ BEGIN
     ord = SELECT U."FcCode", O."RunId", O."OrderType", O."OrderEntry", S."OrderNum", O."WorType", O."ItemCode", M."ItemName",
                  TO_NVARCHAR(M."ItmsGrpCod") AS "Grp", G."ItmsGrpNam" AS "GrpName", O."iLevel",
                  O."RecvQty", O."CostMat", O."CostLab", O."CostMfg", O."CostSub", O."CostAmt", O."AllocLab", O."AllocMfg",
-                 IFNULL(F."CarSub", 0) AS "OwnSub", IFNULL(RC."Qty", 0) AS "RcptQty", IFNULL(RC."Amt", 0) AS "RcptAmt"
+                 IFNULL(F."CarSub", 0) AS "OwnSub", IFNULL(RC."Qty", 0) AS "RcptQty", IFNULL(RC."Amt", 0) AS "RcptAmt",
+                 S."PostDate", CASE WHEN S."B1Status" = 'L' THEN S."CloseDate" END AS "CloseDate"
             FROM :runs U
             JOIN "MTC_CA_R_ORDER" O ON O."RunId" = U."RunId"
             LEFT JOIN "MTC_CA_S_ORDER" S ON S."RunId" = O."RunId" AND S."OrderType" = O."OrderType" AND S."OrderEntry" = O."OrderEntry"
-            LEFT JOIN "MTC_CA_R_ORDER_MAT" F ON F."RunId" = O."RunId" AND F."OrderType" = O."OrderType" AND F."OrderEntry" = O."OrderEntry" AND F."ItemCode" = '#SUBFEE'
+            LEFT JOIN (SELECT "RunId", "OrderType", "OrderEntry", SUM("CarSub") AS "CarSub" FROM "MTC_CA_R_ORDER_MAT"   -- 本级委外 = 加工费 + 历史期 WW03 对齐调整（22_legacy_load.sql）
+                         WHERE "ItemCode" IN ('#SUBFEE', '#WW03ADJ') AND "RunId" IN (SELECT "RunId" FROM :runs) GROUP BY "RunId", "OrderType", "OrderEntry") F
+                   ON F."RunId" = O."RunId" AND F."OrderType" = O."OrderType" AND F."OrderEntry" = O."OrderEntry"
             LEFT JOIN (SELECT L."RunId", L."OrderType", L."OrderEntry", SUM(L."Qty") AS "Qty", SUM(L."Amount") AS "Amt"
                          FROM "MTC_CA_R_LINE" L
                         WHERE L."Cat" = 'RCPT' AND L."RunId" IN (SELECT "RunId" FROM :runs)
@@ -509,13 +516,14 @@ BEGIN
         SELECT "ItemCode" AS "产品", "ItemName" AS "名称", "FcCode" AS "账期",
                "MTC_CA_F_RPT_OTNAME"("OrderType") AS "订单单据", "OrderNum" AS "订单号 Num",
                "OrderEntry" AS "订单 Entry", "MTC_CA_F_RPT_WTNAME"("WorType") AS "订单类型",
+               "PostDate" AS "订单日期", "CloseDate" AS "关单日期",
                CAST("RecvQty" AS DECIMAL(19,6)) AS "完工数量",
-               CAST("CostMat" AS DECIMAL(19,2)) AS "完工成本·材料", CAST("CostLab" AS DECIMAL(19,2)) AS "完工成本·人工",
-               CAST("CostMfg" AS DECIMAL(19,2)) AS "完工成本·制造", CAST("CostSub" AS DECIMAL(19,2)) AS "完工成本·委外",
-               CAST("CostAmt" AS DECIMAL(19,2)) AS "完工成本·合计",
-               CAST("CostAmt" - "AllocMfg" - "AllocLab" - "OwnSub" AS DECIMAL(19,2)) AS "本级分摊·材料",
-               CAST("AllocMfg" AS DECIMAL(19,2)) AS "本级分摊·制造", CAST("AllocLab" AS DECIMAL(19,2)) AS "本级分摊·人工", CAST("OwnSub" AS DECIMAL(19,2)) AS "本级分摊·委外",
-               CAST("CostMfg" - "AllocMfg" AS DECIMAL(19,2)) AS "领料带入·制造", CAST("CostLab" - "AllocLab" AS DECIMAL(19,2)) AS "领料带入·人工", CAST("CostSub" - "OwnSub" AS DECIMAL(19,2)) AS "领料带入·委外",
+               CAST(ROUND("CostMat", 2) AS DECIMAL(19,2)) AS "完工成本·材料", CAST(ROUND("CostLab", 2) AS DECIMAL(19,2)) AS "完工成本·人工",
+               CAST(ROUND("CostMfg", 2) AS DECIMAL(19,2)) AS "完工成本·制造", CAST(ROUND("CostSub", 2) AS DECIMAL(19,2)) AS "完工成本·委外",
+               CAST(ROUND("CostAmt", 2) AS DECIMAL(19,2)) AS "完工成本·合计",
+               CAST(ROUND("CostAmt", 2) - ROUND("AllocMfg", 2) - ROUND("AllocLab", 2) - ROUND("OwnSub", 2) AS DECIMAL(19,2)) AS "本级分摊·材料",   -- 各项舍入后倒挤，本级四项 = 合计
+               CAST(ROUND("AllocMfg", 2) AS DECIMAL(19,2)) AS "本级分摊·制造", CAST(ROUND("AllocLab", 2) AS DECIMAL(19,2)) AS "本级分摊·人工", CAST(ROUND("OwnSub", 2) AS DECIMAL(19,2)) AS "本级分摊·委外",
+               CAST(ROUND("CostMfg" - "AllocMfg", 2) AS DECIMAL(19,2)) AS "领料带入·制造", CAST(ROUND("CostLab" - "AllocLab", 2) AS DECIMAL(19,2)) AS "领料带入·人工", CAST(ROUND("CostSub" - "OwnSub", 2) AS DECIMAL(19,2)) AS "领料带入·委外",
                CAST("CostAmt" / NULLIF("RecvQty", 0) AS DECIMAL(19,6)) AS "单位成本·合计",
                CAST("RcptAmt" / NULLIF("RcptQty", 0) AS DECIMAL(19,6)) AS "入库单价",
                CAST("CostMat" / NULLIF("RecvQty", 0) AS DECIMAL(19,6)) AS "单位成本·材料", CAST("CostLab" / NULLIF("RecvQty", 0) AS DECIMAL(19,6)) AS "单位成本·人工",
@@ -524,18 +532,18 @@ BEGIN
     ELSE
         SELECT "FcCode" AS "账期", "Grp" AS "物料组", MAX("GrpName") AS "物料组名称", "ItemCode" AS "产品", MAX("ItemName") AS "名称", MAX("iLevel") AS "层级",
                COUNT(*) AS "订单数", CAST(SUM("RecvQty") AS DECIMAL(19,6)) AS "完工数量",
-               CAST(SUM("CostMat") AS DECIMAL(19,2)) AS "完工成本·材料", CAST(SUM("CostLab") AS DECIMAL(19,2)) AS "完工成本·人工",
-               CAST(SUM("CostMfg") AS DECIMAL(19,2)) AS "完工成本·制造", CAST(SUM("CostSub") AS DECIMAL(19,2)) AS "完工成本·委外",
-               CAST(SUM("CostAmt") AS DECIMAL(19,2)) AS "完工成本·合计",
-               CAST(SUM("CostAmt" - "AllocMfg" - "AllocLab" - "OwnSub") AS DECIMAL(19,2)) AS "本级分摊·材料",
-               CAST(SUM("AllocMfg") AS DECIMAL(19,2)) AS "本级分摊·制造", CAST(SUM("AllocLab") AS DECIMAL(19,2)) AS "本级分摊·人工", CAST(SUM("OwnSub") AS DECIMAL(19,2)) AS "本级分摊·委外",
-               CAST(SUM("CostMfg" - "AllocMfg") AS DECIMAL(19,2)) AS "领料带入·制造", CAST(SUM("CostLab" - "AllocLab") AS DECIMAL(19,2)) AS "领料带入·人工", CAST(SUM("CostSub" - "OwnSub") AS DECIMAL(19,2)) AS "领料带入·委外",
+               CAST(ROUND(SUM("CostMat"), 2) AS DECIMAL(19,2)) AS "完工成本·材料", CAST(ROUND(SUM("CostLab"), 2) AS DECIMAL(19,2)) AS "完工成本·人工",
+               CAST(ROUND(SUM("CostMfg"), 2) AS DECIMAL(19,2)) AS "完工成本·制造", CAST(ROUND(SUM("CostSub"), 2) AS DECIMAL(19,2)) AS "完工成本·委外",
+               CAST(SUM(ROUND("CostAmt", 2)) AS DECIMAL(19,2)) AS "完工成本·合计",   -- 合计和本级四项逐单舍入再加总，= 订单明细各行之和（用户 2026-11-24）
+               CAST(SUM(ROUND("CostAmt", 2) - ROUND("AllocMfg", 2) - ROUND("AllocLab", 2) - ROUND("OwnSub", 2)) AS DECIMAL(19,2)) AS "本级分摊·材料",
+               CAST(SUM(ROUND("AllocMfg", 2)) AS DECIMAL(19,2)) AS "本级分摊·制造", CAST(SUM(ROUND("AllocLab", 2)) AS DECIMAL(19,2)) AS "本级分摊·人工", CAST(SUM(ROUND("OwnSub", 2)) AS DECIMAL(19,2)) AS "本级分摊·委外",
+               CAST(ROUND(SUM("CostMfg" - "AllocMfg"), 2) AS DECIMAL(19,2)) AS "领料带入·制造", CAST(ROUND(SUM("CostLab" - "AllocLab"), 2) AS DECIMAL(19,2)) AS "领料带入·人工", CAST(ROUND(SUM("CostSub" - "OwnSub"), 2) AS DECIMAL(19,2)) AS "领料带入·委外",
                CAST(SUM("CostAmt") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·合计",
                CAST(SUM("RcptAmt") / NULLIF(SUM("RcptQty"), 0) AS DECIMAL(19,6)) AS "入库单价",
                CAST(SUM("CostMat") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·材料", CAST(SUM("CostLab") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·人工",
                CAST(SUM("CostMfg") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·制造", CAST(SUM("CostSub") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·委外",
-               CAST(SUM("CostMat") * 100 / NULLIF(SUM("CostAmt"), 0) AS DECIMAL(19,2)) AS "构成 %·材料", CAST(SUM("CostLab") * 100 / NULLIF(SUM("CostAmt"), 0) AS DECIMAL(19,2)) AS "构成 %·人工",
-               CAST(SUM("CostMfg") * 100 / NULLIF(SUM("CostAmt"), 0) AS DECIMAL(19,2)) AS "构成 %·制造", CAST(SUM("CostSub") * 100 / NULLIF(SUM("CostAmt"), 0) AS DECIMAL(19,2)) AS "构成 %·委外"
+               CAST(ROUND(SUM("CostMat") * 100 / NULLIF(SUM("CostAmt"), 0), 2) AS DECIMAL(19,2)) AS "构成 %·材料", CAST(ROUND(SUM("CostLab") * 100 / NULLIF(SUM("CostAmt"), 0), 2) AS DECIMAL(19,2)) AS "构成 %·人工",
+               CAST(ROUND(SUM("CostMfg") * 100 / NULLIF(SUM("CostAmt"), 0), 2) AS DECIMAL(19,2)) AS "构成 %·制造", CAST(ROUND(SUM("CostSub") * 100 / NULLIF(SUM("CostAmt"), 0), 2) AS DECIMAL(19,2)) AS "构成 %·委外"
           FROM :ord
          GROUP BY "FcCode", "Grp", "ItemCode"
          ORDER BY "FcCode", LPAD(IFNULL("Grp", ''), 10, '0'), "ItemCode";
@@ -593,9 +601,9 @@ BEGIN
     IF :STYPE = '2' THEN
         SELECT L."Prod" AS "产品", MAX(P."ItemName") AS "产品名称", L."ItemCode" AS "材料", MAX(M."ItemName") AS "材料名称", COUNT(DISTINCT L."OrderType" || L."OrderEntry") AS "订单数",
                CAST(-SUM(L."Qty") AS DECIMAL(19,6)) AS "耗用·数量", CAST(-SUM(L."Amount") / NULLIF(-SUM(L."Qty"), 0) AS DECIMAL(19,6)) AS "耗用·单价",
-               CAST(-SUM(L."Amount") AS DECIMAL(19,2)) AS "耗用·金额",
-               CAST(-SUM(L."MatAmt") AS DECIMAL(19,2)) AS "构成·材料", CAST(-SUM(L."LabAmt") AS DECIMAL(19,2)) AS "构成·人工",
-               CAST(-SUM(L."MfgAmt") AS DECIMAL(19,2)) AS "构成·制造", CAST(-SUM(L."SubAmt") AS DECIMAL(19,2)) AS "构成·委外"
+               CAST(ROUND(-SUM(L."Amount"), 2) AS DECIMAL(19,2)) AS "耗用·金额",
+               CAST(ROUND(-SUM(L."MatAmt"), 2) AS DECIMAL(19,2)) AS "构成·材料", CAST(ROUND(-SUM(L."LabAmt"), 2) AS DECIMAL(19,2)) AS "构成·人工",
+               CAST(ROUND(-SUM(L."MfgAmt"), 2) AS DECIMAL(19,2)) AS "构成·制造", CAST(ROUND(-SUM(L."SubAmt"), 2) AS DECIMAL(19,2)) AS "构成·委外"
           FROM :lnx2 L LEFT JOIN "OITM" M ON M."ItemCode" = L."ItemCode" LEFT JOIN "OITM" P ON P."ItemCode" = L."Prod"
          WHERE L."OrderEntry" IS NOT NULL
          GROUP BY L."Prod", L."ItemCode" ORDER BY L."Prod", L."ItemCode";
@@ -604,7 +612,7 @@ BEGIN
                MAX("MTC_CA_F_RPT_OTNAME"(L."OrderType")) AS "订单单据", L."OrderNum" AS "订单号 Num", MAX("MTC_CA_F_RPT_WTNAME"(L."WorType")) AS "订单类型", L."Prod" AS "产品", MAX(P."ItemName") AS "产品名称",
                CASE WHEN L."OrderEntry" IS NULL THEN L."AcctCode" END AS "科目", MAX(A."AcctName") AS "科目名称",
                CAST(-SUM(L."Qty") AS DECIMAL(19,6)) AS "耗用·数量", CAST(-SUM(L."Amount") / NULLIF(-SUM(L."Qty"), 0) AS DECIMAL(19,6)) AS "耗用·单价",
-               CAST(-SUM(L."Amount") AS DECIMAL(19,2)) AS "耗用·金额"
+               CAST(ROUND(-SUM(L."Amount"), 2) AS DECIMAL(19,2)) AS "耗用·金额"
           FROM :lnx2 L LEFT JOIN "OITM" M ON M."ItemCode" = L."ItemCode" LEFT JOIN "OITM" P ON P."ItemCode" = L."Prod"
           LEFT JOIN "OACT" A ON L."OrderEntry" IS NULL AND A."AcctCode" = L."AcctCode"
          GROUP BY L."ItemCode", L."Dest", L."FcCode", L."OrderType", L."OrderEntry", L."OrderNum", L."WorType", L."Prod",
@@ -613,9 +621,9 @@ BEGIN
     ELSE
         SELECT TO_NVARCHAR(MAX(M."ItmsGrpCod")) AS "物料组", L."ItemCode" AS "材料", MAX(M."ItemName") AS "材料名称", L."Dest" AS "去向",
                CAST(-SUM(L."Qty") AS DECIMAL(19,6)) AS "耗用·数量", CAST(-SUM(L."Amount") / NULLIF(-SUM(L."Qty"), 0) AS DECIMAL(19,6)) AS "耗用·单价",
-               CAST(-SUM(L."Amount") AS DECIMAL(19,2)) AS "耗用·金额",
-               CAST(-SUM(L."MatAmt") AS DECIMAL(19,2)) AS "构成·材料", CAST(-SUM(L."LabAmt") AS DECIMAL(19,2)) AS "构成·人工",
-               CAST(-SUM(L."MfgAmt") AS DECIMAL(19,2)) AS "构成·制造", CAST(-SUM(L."SubAmt") AS DECIMAL(19,2)) AS "构成·委外"
+               CAST(ROUND(-SUM(L."Amount"), 2) AS DECIMAL(19,2)) AS "耗用·金额",
+               CAST(ROUND(-SUM(L."MatAmt"), 2) AS DECIMAL(19,2)) AS "构成·材料", CAST(ROUND(-SUM(L."LabAmt"), 2) AS DECIMAL(19,2)) AS "构成·人工",
+               CAST(ROUND(-SUM(L."MfgAmt"), 2) AS DECIMAL(19,2)) AS "构成·制造", CAST(ROUND(-SUM(L."SubAmt"), 2) AS DECIMAL(19,2)) AS "构成·委外"
           FROM :lnx2 L LEFT JOIN "OITM" M ON M."ItemCode" = L."ItemCode"
          GROUP BY L."ItemCode", L."Dest"
          ORDER BY L."ItemCode", CASE L."Dest" WHEN '生产' THEN 1 WHEN '返工' THEN 2 WHEN '委外' THEN 3 WHEN '试打' THEN 4 WHEN '其他出入库' THEN 5
@@ -663,9 +671,9 @@ BEGIN
     IF :STYPE = '0' THEN
         SELECT L."BusiType" AS "领用类型编码", MAX(C."Name") AS "领用类型名称", L."OcrCode" AS "部门编码", MAX(P."PrcName") AS "部门名称",
                L."AcctCode" AS "其他领用科目编码", MAX(A."AcctName") AS "其他领用科目名称", COUNT(*) AS "行数",
-               CAST(-SUM(L."Amount") AS DECIMAL(19,2)) AS "成本金额",
-               CAST(-SUM(L."MatAmt") AS DECIMAL(19,2)) AS "构成·材料", CAST(-SUM(L."LabAmt") AS DECIMAL(19,2)) AS "构成·人工",
-               CAST(-SUM(L."MfgAmt") AS DECIMAL(19,2)) AS "构成·制造", CAST(-SUM(L."SubAmt") AS DECIMAL(19,2)) AS "构成·委外"
+               CAST(ROUND(-SUM(L."Amount"), 2) AS DECIMAL(19,2)) AS "成本金额",
+               CAST(ROUND(-SUM(L."MatAmt"), 2) AS DECIMAL(19,2)) AS "构成·材料", CAST(ROUND(-SUM(L."LabAmt"), 2) AS DECIMAL(19,2)) AS "构成·人工",
+               CAST(ROUND(-SUM(L."MfgAmt"), 2) AS DECIMAL(19,2)) AS "构成·制造", CAST(ROUND(-SUM(L."SubAmt"), 2) AS DECIMAL(19,2)) AS "构成·委外"
           FROM :lnx L
           LEFT JOIN "@U_CIOTRN" C ON C."Code" = L."BusiType"
           LEFT JOIN "OPRC" P ON P."PrcCode" = L."OcrCode"
@@ -702,9 +710,9 @@ BEGIN
         SELECT L."FcCode" AS "账期", L."ObjType" AS "单据类型", T9."DocName" AS "单据类型名称", L."DocEntry" AS "单号 Entry", L."DocNum" AS "单号 Num", L."LineNum" AS "行号",
                L."DocDate" AS "过账日期", L."BusiType" AS "领用类型编码", C."Name" AS "领用类型名称", L."TransCode" AS "成本类型编码",
                L."ItemCode" AS "物料编码", L."ItemName" AS "物料名称", TO_NVARCHAR(L."ItmsGrpCod") AS "物料组编码",
-               CAST(-L."Qty" AS DECIMAL(19,6)) AS "数量", CAST(L."Price" AS DECIMAL(19,6)) AS "成本单价", CAST(-L."Amount" AS DECIMAL(19,2)) AS "成本金额",
-               CAST(-L."MatAmt" AS DECIMAL(19,2)) AS "构成·材料", CAST(-L."LabAmt" AS DECIMAL(19,2)) AS "构成·人工",
-               CAST(-L."MfgAmt" AS DECIMAL(19,2)) AS "构成·制造", CAST(-L."SubAmt" AS DECIMAL(19,2)) AS "构成·委外",
+               CAST(-L."Qty" AS DECIMAL(19,6)) AS "数量", CAST(L."Price" AS DECIMAL(19,6)) AS "成本单价", CAST(ROUND(-L."Amount", 2) AS DECIMAL(19,2)) AS "成本金额",
+               CAST(ROUND(-L."MatAmt", 2) AS DECIMAL(19,2)) AS "构成·材料", CAST(ROUND(-L."LabAmt", 2) AS DECIMAL(19,2)) AS "构成·人工",
+               CAST(ROUND(-L."MfgAmt", 2) AS DECIMAL(19,2)) AS "构成·制造", CAST(ROUND(-L."SubAmt", 2) AS DECIMAL(19,2)) AS "构成·委外",
                L."OcrCode" AS "部门编码", P."PrcName" AS "部门名称", E."Project" AS "研发项目编码", R."PrjName" AS "研发项目名称",
                L."SharedPool" AS "公摊费用池", L."WhsCode" AS "仓库代码", W."WhsName" AS "仓库名称", L."iLevel" AS "层级",
                G."StockAct" AS "库存科目编码", A1."AcctName" AS "库存科目名称", L."AcctCode" AS "其他领用科目编码", A2."AcctName" AS "其他领用科目名称",
@@ -766,9 +774,9 @@ BEGIN
               LEFT JOIN "MTC_CA_S_HOURS" H ON H."RunId" = O."RunId" AND H."ItemCode" = O."ItemCode";
         SELECT D."FcCode" AS "账期", D."PoolCode" AS "费用池", MAX(C."PoolName") AS "费用池名称", D."ItemCode" AS "产品", MAX(M."ItemName") AS "产品名称",
                D."State" AS "分摊状态", CAST(MAX(D."UH") AS DECIMAL(19,6)) AS "单位工时", COUNT(*) AS "订单数", CAST(SUM(D."RecvQty") AS DECIMAL(19,6)) AS "本期入库数",
-               CAST(SUM(D."W") AS DECIMAL(19,6)) AS "工时", CAST(SUM(D."W") * 100 / NULLIF(MAX(P."TotW"), 0) AS DECIMAL(19,4)) AS "占池工时 %",
-               CAST(SUM(D."Mfg") AS DECIMAL(19,2)) AS "分摊·制造", CAST(SUM(D."Lab") AS DECIMAL(19,2)) AS "分摊·人工",
-               CAST(SUM(D."Mfg") + SUM(D."Lab") AS DECIMAL(19,2)) AS "分摊·合计",
+               CAST(SUM(D."W") AS DECIMAL(19,6)) AS "工时", CAST(ROUND(SUM(D."W") * 100 / NULLIF(MAX(P."TotW"), 0), 4) AS DECIMAL(19,4)) AS "占池工时 %",
+               CAST(ROUND(SUM(D."Mfg"), 2) AS DECIMAL(19,2)) AS "分摊·制造", CAST(ROUND(SUM(D."Lab"), 2) AS DECIMAL(19,2)) AS "分摊·人工",
+               CAST(ROUND(SUM(D."Mfg") + SUM(D."Lab"), 2) AS DECIMAL(19,2)) AS "分摊·合计",
                CAST((SUM(D."Mfg") + SUM(D."Lab")) / NULLIF(SUM(D."RecvQty"), 0) AS DECIMAL(19,6)) AS "每件费用",
                CAST((SUM(D."Mfg") + SUM(D."Lab")) / NULLIF(SUM(D."W"), 0) AS DECIMAL(19,6)) AS "每工时费用"
           FROM :d D
@@ -783,7 +791,7 @@ BEGIN
                "MTC_CA_F_RPT_OTNAME"(A."OrderType") AS "订单单据", S."OrderNum" AS "订单号 Num", A."OrderEntry" AS "订单 Entry", "MTC_CA_F_RPT_WTNAME"(S."WorType") AS "订单类型",
                S."ItemCode" AS "产品", M."ItemName" AS "产品名称",
                CAST(A."Hours" AS DECIMAL(19,6)) AS "单位工时", CAST(A."RecvQty" AS DECIMAL(19,6)) AS "本期入库数", CAST(A."Weight" AS DECIMAL(19,6)) AS "工时",
-               CAST(A."Ratio" * 100 AS DECIMAL(19,4)) AS "占池比例 %", CAST(A."Amount" AS DECIMAL(19,2)) AS "分摊金额"
+               CAST(ROUND(A."Ratio" * 100, 4) AS DECIMAL(19,4)) AS "占池比例 %", CAST(ROUND(A."Amount", 2) AS DECIMAL(19,2)) AS "分摊金额"
           FROM :runs U
           JOIN "MTC_CA_R_ALLOC" A ON A."RunId" = U."RunId"
           LEFT JOIN "MTC_CA_S_ORDER" S ON S."RunId" = A."RunId" AND S."OrderType" = A."OrderType" AND S."OrderEntry" = A."OrderEntry"
@@ -822,7 +830,7 @@ BEGIN
                CASE S."Src" WHEN 'JDT' THEN '凭证' WHEN 'MRV' THEN '库存重估' WHEN 'PROWW' THEN '委外重估' WHEN 'SHARED' THEN '公摊材料' WHEN 'CLOSEDIF' THEN '关单差异' WHEN 'WWHIST' THEN '历史委外差异' ELSE S."Src" END AS "来源",
                S."SrcTrans" AS "凭证代码 / 交易类型", S."AcctCode" AS "科目", A."AcctName" AS "科目名称", S."OcrCode" AS "成本中心", S."DocDate" AS "日期",
                "MTC_CA_F_RPT_DTNAME"(S."SrcObj") AS "单据类型", S."DocNum" AS "单号 Num", S."JdtNum" AS "凭证编号 Number", S."SrcKey" AS "来源键",
-               S."ItemCode" AS "物料", CAST(S."Qty" AS DECIMAL(19,6)) AS "数量", CAST(S."Amount" AS DECIMAL(19,2)) AS "金额", S."Note" AS "备注"
+               S."ItemCode" AS "物料", CAST(S."Qty" AS DECIMAL(19,6)) AS "数量", CAST(ROUND(S."Amount", 2) AS DECIMAL(19,2)) AS "金额", S."Note" AS "备注"
           FROM :src S
           LEFT JOIN "MTC_CA_C_POOL" C ON C."PoolCode" = S."PoolCode"
           LEFT JOIN "OACT" A ON A."AcctCode" = S."AcctCode"
@@ -840,9 +848,9 @@ BEGIN
         alP = SELECT "RunId", "PoolCode", "Elem", SUM("Amount") AS "Amt", COUNT(*) AS "Cnt", SUM("Weight") AS "W"
                FROM "MTC_CA_R_ALLOC" WHERE "RunId" IN (SELECT "RunId" FROM :runs) GROUP BY "RunId", "PoolCode", "Elem";
         SELECT P."FcCode" AS "账期", P."PoolCode" AS "费用池", C."PoolName" AS "费用池名称", CASE P."Elem" WHEN 'MFG' THEN '制造' ELSE '人工' END AS "要素",
-               CAST(P."SJdt" AS DECIMAL(19,2)) AS "归集·凭证", CAST(P."SMrv" AS DECIMAL(19,2)) AS "归集·库存重估", CAST(P."SWw" AS DECIMAL(19,2)) AS "归集·委外重估",
-               CAST(P."SShr" AS DECIMAL(19,2)) AS "归集·公摊材料", CAST(P."SCls" AS DECIMAL(19,2)) AS "归集·关单差异", CAST(P."Amt" AS DECIMAL(19,2)) AS "归集·合计",
-               CAST(IFNULL(A."Amt", 0) AS DECIMAL(19,2)) AS "已分配", CAST(P."Amt" - IFNULL(A."Amt", 0) AS DECIMAL(19,2)) AS "未分配",
+               CAST(ROUND(P."SJdt", 2) AS DECIMAL(19,2)) AS "归集·凭证", CAST(ROUND(P."SMrv", 2) AS DECIMAL(19,2)) AS "归集·库存重估", CAST(ROUND(P."SWw", 2) AS DECIMAL(19,2)) AS "归集·委外重估",
+               CAST(ROUND(P."SShr", 2) AS DECIMAL(19,2)) AS "归集·公摊材料", CAST(ROUND(P."SCls", 2) AS DECIMAL(19,2)) AS "归集·关单差异", CAST(ROUND(P."Amt", 2) AS DECIMAL(19,2)) AS "归集·合计",
+               CAST(ROUND(IFNULL(A."Amt", 0), 2) AS DECIMAL(19,2)) AS "已分配", CAST(ROUND(P."Amt" - IFNULL(A."Amt", 0), 2) AS DECIMAL(19,2)) AS "未分配",
                IFNULL(A."Cnt", 0) AS "分配订单数", CAST(A."W" AS DECIMAL(19,6)) AS "工时合计",
                CAST(IFNULL(A."Amt", 0) / NULLIF(A."W", 0) AS DECIMAL(19,6)) AS "每工时费用"
           FROM :poolT P
@@ -882,12 +890,12 @@ BEGIN
     IF :STYPE = '2' THEN
         SELECT O."FcCode" AS "账期", O."CardCode" AS "供应商", "MTC_CA_F_RPT_OTNAME"(O."OrderType") AS "订单单据", O."OrderNum" AS "订单号 Num", O."ItemCode" AS "产品",
                M."ItemCode" AS "材料", CASE WHEN M."ItemCode" = '#SUBFEE' THEN '委外加工费' ELSE I."ItemName" END AS "材料名称",
-               CAST(M."OpenIssMat" + M."OpenIssLab" + M."OpenIssMfg" + M."OpenIssSub" - M."OpenCarMat" - M."OpenCarLab" - M."OpenCarMfg" - M."OpenCarSub" AS DECIMAL(19,2)) AS "期初在产品",
-               CAST(M."IssQty" AS DECIMAL(19,6)) AS "本期发出·数量", CAST(M."IssMat" + M."IssLab" + M."IssMfg" + M."IssSub" AS DECIMAL(19,2)) AS "本期发出·金额",
+               CAST(ROUND(M."OpenIssMat" + M."OpenIssLab" + M."OpenIssMfg" + M."OpenIssSub" - M."OpenCarMat" - M."OpenCarLab" - M."OpenCarMfg" - M."OpenCarSub", 2) AS DECIMAL(19,2)) AS "期初在产品",
+               CAST(M."IssQty" AS DECIMAL(19,6)) AS "本期发出·数量", CAST(ROUND(M."IssMat" + M."IssLab" + M."IssMfg" + M."IssSub", 2) AS DECIMAL(19,2)) AS "本期发出·金额",
                CAST(M."Ratio" AS DECIMAL(19,6)) AS "结转比例",
-               CAST(M."CarMat" + M."CarLab" + M."CarMfg" + M."CarSub" AS DECIMAL(19,2)) AS "完工转出",
-               CAST(M."ClsMat" + M."ClsLab" + M."ClsMfg" + M."ClsSub" AS DECIMAL(19,2)) AS "关单差异",
-               CAST(M."WipMat" + M."WipLab" + M."WipMfg" + M."WipSub" AS DECIMAL(19,2)) AS "期末在产品"
+               CAST(ROUND(M."CarMat" + M."CarLab" + M."CarMfg" + M."CarSub", 2) AS DECIMAL(19,2)) AS "完工转出",
+               CAST(ROUND(M."ClsMat" + M."ClsLab" + M."ClsMfg" + M."ClsSub", 2) AS DECIMAL(19,2)) AS "关单差异",
+               CAST(ROUND(M."WipMat" + M."WipLab" + M."WipMfg" + M."WipSub", 2) AS DECIMAL(19,2)) AS "期末在产品"
           FROM :ord O
           JOIN "MTC_CA_R_ORDER_MAT" M ON M."RunId" = O."RunId" AND M."OrderType" = O."OrderType" AND M."OrderEntry" = O."OrderEntry"
           LEFT JOIN "OITM" I ON I."ItemCode" = M."ItemCode"
@@ -897,10 +905,10 @@ BEGIN
                    O."PlannedQty", O."RecvQty", O."CostAmt", O."CloseDifAmt",
                    SUM(CASE WHEN M."ItemCode" <> '#SUBFEE' THEN M."OpenIssMat" + M."OpenIssLab" + M."OpenIssMfg" + M."OpenIssSub" - M."OpenCarMat" - M."OpenCarLab" - M."OpenCarMfg" - M."OpenCarSub" ELSE 0 END) AS "BMat",
                    SUM(CASE WHEN M."ItemCode" = '#SUBFEE' THEN M."OpenIssSub" - M."OpenCarSub" ELSE 0 END) AS "BFee",
-                   SUM(CASE WHEN M."ItemCode" <> '#SUBFEE' THEN M."IssMat" + M."IssLab" + M."IssMfg" + M."IssSub" ELSE 0 END) AS "IMat",
-                   SUM(CASE WHEN M."ItemCode" = '#SUBFEE' THEN M."IssSub" ELSE 0 END) AS "IFee",
-                   SUM(CASE WHEN M."ItemCode" <> '#SUBFEE' THEN M."CarMat" + M."CarLab" + M."CarMfg" + M."CarSub" ELSE 0 END) AS "CMat",
-                   SUM(CASE WHEN M."ItemCode" = '#SUBFEE' THEN M."CarSub" ELSE 0 END) AS "CFee",
+                   SUM(CASE WHEN M."ItemCode" <> '#SUBFEE' THEN M."IssMat" + M."IssLab" + M."IssMfg" + CASE WHEN M."ItemCode" = '#WW03ADJ' THEN 0 ELSE M."IssSub" END ELSE 0 END) AS "IMat",
+                   SUM(CASE WHEN M."ItemCode" IN ('#SUBFEE', '#WW03ADJ') THEN M."IssSub" ELSE 0 END) AS "IFee",
+                   SUM(CASE WHEN M."ItemCode" <> '#SUBFEE' THEN M."CarMat" + M."CarLab" + M."CarMfg" + CASE WHEN M."ItemCode" = '#WW03ADJ' THEN 0 ELSE M."CarSub" END ELSE 0 END) AS "CMat",
+                   SUM(CASE WHEN M."ItemCode" IN ('#SUBFEE', '#WW03ADJ') THEN M."CarSub" ELSE 0 END) AS "CFee",
                    SUM(CASE WHEN M."ItemCode" <> '#SUBFEE' THEN M."WipMat" + M."WipLab" + M."WipMfg" + M."WipSub" ELSE 0 END) AS "WMat",
                    SUM(CASE WHEN M."ItemCode" = '#SUBFEE' THEN M."WipSub" ELSE 0 END) AS "WFee"
               FROM :ord O
@@ -911,24 +919,24 @@ BEGIN
             SELECT D."FcCode" AS "账期", D."CardCode" AS "供应商", C."CardName" AS "供应商名称", "MTC_CA_F_RPT_OTNAME"(D."OrderType") AS "订单单据", D."OrderNum" AS "订单号 Num",
                    D."OrderEntry" AS "订单 Entry", D."ItemCode" AS "产品", M."ItemName" AS "产品名称", D."StatusAtEnd" AS "期末状态", D."ClosedInFc" AS "按关单处理",
                    CAST(D."PlannedQty" AS DECIMAL(19,6)) AS "计划数", CAST(D."RecvQty" AS DECIMAL(19,6)) AS "本期完工",
-                   CAST(D."BMat" AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(D."BFee" AS DECIMAL(19,2)) AS "期初在产品·加工费",
-                   CAST(D."IMat" AS DECIMAL(19,2)) AS "本期·发出材料", CAST(D."IFee" AS DECIMAL(19,2)) AS "本期·加工费",
-                   CAST(D."CMat" AS DECIMAL(19,2)) AS "完工转出·材料", CAST(D."CFee" AS DECIMAL(19,2)) AS "完工转出·加工费",
-                   CAST(D."CostAmt" AS DECIMAL(19,2)) AS "完工转出·合计", CAST(D."CostAmt" / NULLIF(D."RecvQty", 0) AS DECIMAL(19,6)) AS "完工转出·单位成本",
-                   CAST(D."CloseDifAmt" AS DECIMAL(19,2)) AS "关单差异",
-                   CAST(D."WMat" AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(D."WFee" AS DECIMAL(19,2)) AS "期末在产品·加工费"
+                   CAST(ROUND(D."BMat", 2) AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(ROUND(D."BFee", 2) AS DECIMAL(19,2)) AS "期初在产品·加工费",
+                   CAST(ROUND(D."IMat", 2) AS DECIMAL(19,2)) AS "本期·发出材料", CAST(ROUND(D."IFee", 2) AS DECIMAL(19,2)) AS "本期·加工费",
+                   CAST(ROUND(D."CMat", 2) AS DECIMAL(19,2)) AS "完工转出·材料", CAST(ROUND(D."CFee", 2) AS DECIMAL(19,2)) AS "完工转出·加工费",
+                   CAST(ROUND(D."CostAmt", 2) AS DECIMAL(19,2)) AS "完工转出·合计", CAST(D."CostAmt" / NULLIF(D."RecvQty", 0) AS DECIMAL(19,6)) AS "完工转出·单位成本",
+                   CAST(ROUND(D."CloseDifAmt", 2) AS DECIMAL(19,2)) AS "关单差异",
+                   CAST(ROUND(D."WMat", 2) AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(ROUND(D."WFee", 2) AS DECIMAL(19,2)) AS "期末在产品·加工费"
               FROM :d D LEFT JOIN "OCRD" C ON C."CardCode" = D."CardCode" LEFT JOIN "OITM" M ON M."ItemCode" = D."ItemCode"
              ORDER BY D."FcCode", D."CardCode", D."OrderNum";
         ELSE
             SELECT D."CardCode" AS "供应商", MAX(C."CardName") AS "供应商名称", COUNT(DISTINCT D."OrderType" || D."OrderEntry") AS "订单数",
                    CAST(SUM(D."RecvQty") AS DECIMAL(19,6)) AS "本期完工数量",
-                   CAST(SUM(CASE WHEN D."FcCode" = :fA THEN D."BMat" ELSE 0 END) AS DECIMAL(19,2)) AS "期初在产品·材料",
-                   CAST(SUM(CASE WHEN D."FcCode" = :fA THEN D."BFee" ELSE 0 END) AS DECIMAL(19,2)) AS "期初在产品·加工费",
-                   CAST(SUM(D."IMat") AS DECIMAL(19,2)) AS "本期·发出材料", CAST(SUM(D."IFee") AS DECIMAL(19,2)) AS "本期·加工费",
-                   CAST(SUM(D."CMat") AS DECIMAL(19,2)) AS "完工转出·材料", CAST(SUM(D."CFee") AS DECIMAL(19,2)) AS "完工转出·加工费",
-                   CAST(SUM(D."CostAmt") AS DECIMAL(19,2)) AS "完工转出·合计", CAST(SUM(D."CloseDifAmt") AS DECIMAL(19,2)) AS "关单差异",
-                   CAST(SUM(CASE WHEN D."FcCode" = :fB THEN D."WMat" ELSE 0 END) AS DECIMAL(19,2)) AS "期末在产品·材料",
-                   CAST(SUM(CASE WHEN D."FcCode" = :fB THEN D."WFee" ELSE 0 END) AS DECIMAL(19,2)) AS "期末在产品·加工费"
+                   CAST(ROUND(SUM(CASE WHEN D."FcCode" = :fA THEN D."BMat" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "期初在产品·材料",
+                   CAST(ROUND(SUM(CASE WHEN D."FcCode" = :fA THEN D."BFee" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "期初在产品·加工费",
+                   CAST(ROUND(SUM(D."IMat"), 2) AS DECIMAL(19,2)) AS "本期·发出材料", CAST(ROUND(SUM(D."IFee"), 2) AS DECIMAL(19,2)) AS "本期·加工费",
+                   CAST(ROUND(SUM(D."CMat"), 2) AS DECIMAL(19,2)) AS "完工转出·材料", CAST(ROUND(SUM(D."CFee"), 2) AS DECIMAL(19,2)) AS "完工转出·加工费",
+                   CAST(ROUND(SUM(D."CostAmt"), 2) AS DECIMAL(19,2)) AS "完工转出·合计", CAST(ROUND(SUM(D."CloseDifAmt"), 2) AS DECIMAL(19,2)) AS "关单差异",
+                   CAST(ROUND(SUM(CASE WHEN D."FcCode" = :fB THEN D."WMat" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "期末在产品·材料",
+                   CAST(ROUND(SUM(CASE WHEN D."FcCode" = :fB THEN D."WFee" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "期末在产品·加工费"
               FROM :d D LEFT JOIN "OCRD" C ON C."CardCode" = D."CardCode"
              GROUP BY D."CardCode" ORDER BY D."CardCode";
         END IF;
@@ -1013,12 +1021,12 @@ BEGIN
          GROUP BY "K";
     SELECT "K" AS "代码", "N" AS "名称", "MTC_CA_F_RPT_DTNAME"("ObjType") AS "单据类型", "DocNum" AS "单号 Num", "LineNum" AS "行号", "DocDate" AS "单据日期",
            "CardCode" AS "客户", "CustType" AS "客户类型", "ItemCode" AS "物料",
-           CAST("Beg" AS DECIMAL(19,2)) AS "期初发出商品", CAST("Iss" AS DECIMAL(19,2)) AS "本期·发货", CAST("Ret0" AS DECIMAL(19,2)) AS "本期·独立退货",
-           CAST("Inv" AS DECIMAL(19,2)) AS "本期消耗·开票", CAST("Rin" AS DECIMAL(19,2)) AS "本期消耗·贷项", CAST("Ret" AS DECIMAL(19,2)) AS "本期消耗·基于交货退货",
-           CAST("Adj" AS DECIMAL(19,2)) AS "本期消耗·尾差",
-           CAST("Inv" + "Rin" + "Adj" - "Smp" AS DECIMAL(19,2)) AS "销售成本（DN03）", CAST("Smp" AS DECIMAL(19,2)) AS "样品转出",
-           CAST("EndA" AS DECIMAL(19,2)) AS "期末发出商品",
-           CAST("Beg" + "Iss" - "Ret0" - "Inv" - "Rin" - "Ret" - "Adj" - "EndA" AS DECIMAL(19,2)) AS "勾稽差额"
+           CAST(ROUND("Beg", 2) AS DECIMAL(19,2)) AS "期初发出商品", CAST(ROUND("Iss", 2) AS DECIMAL(19,2)) AS "本期·发货", CAST(ROUND("Ret0", 2) AS DECIMAL(19,2)) AS "本期·独立退货",
+           CAST(ROUND("Inv", 2) AS DECIMAL(19,2)) AS "本期消耗·开票", CAST(ROUND("Rin", 2) AS DECIMAL(19,2)) AS "本期消耗·贷项", CAST(ROUND("Ret", 2) AS DECIMAL(19,2)) AS "本期消耗·基于交货退货",
+           CAST(ROUND("Adj", 2) AS DECIMAL(19,2)) AS "本期消耗·尾差",
+           CAST(ROUND("Inv" + "Rin" + "Adj" - "Smp", 2) AS DECIMAL(19,2)) AS "销售成本（DN03）", CAST(ROUND("Smp", 2) AS DECIMAL(19,2)) AS "样品转出",
+           CAST(ROUND("EndA", 2) AS DECIMAL(19,2)) AS "期末发出商品",
+           CAST(ROUND("Beg" + "Iss" - "Ret0" - "Inv" - "Rin" - "Ret" - "Adj" - "EndA", 2) AS DECIMAL(19,2)) AS "勾稽差额"
       FROM :o ORDER BY "K";
 END
 @@
@@ -1044,9 +1052,9 @@ BEGIN
            R."BegBiz" AS "期初·业务", R."BegFin" AS "期初·财务", R."BegDiff" AS "期初·差额",
            R."CurBiz" AS "本期·业务", R."CurFin" AS "本期·财务", R."CurDiff" AS "本期·差额",
            R."BizAmt" AS "期末·业务", R."EndFin" AS "期末·财务", R."Diff" AS "期末·差额",
-           R."OtherAmt" AS "手工调整·金额", CAST(R."Diff" + R."OtherAmt" AS DECIMAL(19,2)) AS "手工调整·总账差额（含手工）",
+           R."OtherAmt" AS "手工调整·金额", CAST(ROUND(R."Diff" + R."OtherAmt", 2) AS DECIMAL(19,2)) AS "手工调整·总账差额（含手工）",
            CASE WHEN ABS(R."Diff" - R."BegDiff") <= 0.01 THEN 'Y' ELSE 'N' END AS "手工调整·扣除后 = 期初差额",
-           CAST(R."DraftAmt" - R."DupAmt" AS DECIMAL(19,2)) AS "未过账底稿·金额", R."PendCodes" AS "未过账底稿·凭证代码"
+           CAST(ROUND(R."DraftAmt" - R."DupAmt", 2) AS DECIMAL(19,2)) AS "未过账底稿·金额", R."PendCodes" AS "未过账底稿·凭证代码"
       FROM :r R LEFT JOIN "OACT" A ON A."AcctCode" = R."AcctCode"
      WHERE (:nAcct = 0 OR EXISTS (SELECT 1 FROM :lAcct X WHERE R."AcctCode" LIKE X."P"))
        AND (IFNULL(:OnlyDiff, 'N') <> 'Y' OR ABS(R."CurDiff") > 0.01 OR ABS(R."Diff") > 0.01)
@@ -1098,8 +1106,8 @@ BEGIN
                                 WHEN 'ITEM' THEN '物料尾差' ELSE S."SrcType" END AS "来源类型",
                S."SrcKey" AS "来源键",
                -- 借贷方向取 Side（规则固定，可为红字，用户 2026-11-11）；历史回填没有 Side，按正负
-               CAST(CASE WHEN IFNULL(S."Side", CASE WHEN S."Amount" > 0 THEN 'D' ELSE 'C' END) = 'D' THEN S."Amount" ELSE 0 END AS DECIMAL(19,2)) AS "借方",
-               CAST(CASE WHEN IFNULL(S."Side", CASE WHEN S."Amount" > 0 THEN 'D' ELSE 'C' END) = 'C' THEN -S."Amount" ELSE 0 END AS DECIMAL(19,2)) AS "贷方",
+               CAST(ROUND(CASE WHEN IFNULL(S."Side", CASE WHEN S."Amount" > 0 THEN 'D' ELSE 'C' END) = 'D' THEN S."Amount" ELSE 0 END, 2) AS DECIMAL(19,2)) AS "借方",
+               CAST(ROUND(CASE WHEN IFNULL(S."Side", CASE WHEN S."Amount" > 0 THEN 'D' ELSE 'C' END) = 'C' THEN -S."Amount" ELSE 0 END, 2) AS DECIMAL(19,2)) AS "贷方",
                COALESCE(D."DocDate", CAST(NULL AS DATE)) AS "单据日期",
                "MTC_CA_F_RPT_DTNAME"(COALESCE(D."ObjType", O."OrderType")) AS "单据类型", COALESCE(D."DocNum", O."OrderNum") AS "单号 Num", D."LineNum" AS "行号",
                COALESCE(L."ItemCode", O."ItemCode") AS "物料", L."TransCode" AS "交易类型", CAST(L."Qty" AS DECIMAL(19,6)) AS "数量",
@@ -1133,7 +1141,7 @@ BEGIN
          ORDER BY J."TransCode", J."LineNo";
     ELSE
         SELECT :fc AS "FcCode", :rid AS "运行号", J."TransCode" AS "TransCode", MAX(IFNULL(T."TrnsCodDsc", J."TransName")) AS "凭证名称", COUNT(*) AS "分录行数",
-               SUM(J."Debit") AS "借方", SUM(J."Credit") AS "贷方", CAST(SUM(J."Debit") - SUM(J."Credit") AS DECIMAL(19,2)) AS "借贷差",
+               SUM(J."Debit") AS "借方", SUM(J."Credit") AS "贷方", CAST(ROUND(SUM(J."Debit") - SUM(J."Credit"), 2) AS DECIMAL(19,2)) AS "借贷差",
                MAX(V."BatchNum") AS "凭单批号", IFNULL(MAX(V."B1State"), '未生成凭单') AS "B1 状态",
                MAX(X."TransId") AS "交易号 TransId", MAX(X."Number") AS "凭证编号 Number", MAX(X."U_CWNum") AS "财务凭证号 U_CWNum",
                MAX(V."CreateUser") AS "生成人", MAX(V."CreateTime") AS "生成时间"
@@ -1223,8 +1231,8 @@ BEGIN
                       WHEN 'POOL' THEN '费用池' ELSE '校验' END AS "类别",
            X."C" AS "类别代码", X."K" AS "对象", COALESCE(M."ItemName", PL."PoolName") AS "名称", X."Msg" AS "说明",
            CAST(X."V1" AS DECIMAL(19,6)) AS "本期值", CAST(X."V0" AS DECIMAL(19,6)) AS "上期值",
-           CAST(CASE WHEN X."C" = 'PRICE' THEN (X."V1" - X."V0") * 100 / NULLIF(X."V0", 0) END AS DECIMAL(19,2)) AS "变动 %",
-           CAST(X."Amt" AS DECIMAL(19,2)) AS "影响金额"
+           CAST(ROUND(CASE WHEN X."C" = 'PRICE' THEN (X."V1" - X."V0") * 100 / NULLIF(X."V0", 0) END, 2) AS DECIMAL(19,2)) AS "变动 %",
+           CAST(ROUND(X."Amt", 2) AS DECIMAL(19,2)) AS "影响金额"
       FROM :x X
       LEFT JOIN "OITM" M ON X."C" IN ('FLAG', 'STOCK', 'PRICE') AND M."ItemCode" = X."K"
       LEFT JOIN "MTC_CA_C_POOL" PL ON X."C" = 'POOL' AND PL."PoolCode" = SUBSTR_BEFORE(X."K", ' ')
@@ -1286,10 +1294,10 @@ BEGIN
                  AND (:nGrp = 0 OR EXISTS (SELECT 1 FROM :lGrp X WHERE TO_NVARCHAR(I."ItmsGrpCod") = X."V"))
                GROUP BY IFNULL(A."CardCode", '');
         SELECT O."CardCode" AS "供应商", C."CardName" AS "供应商名称",
-               CAST(O."Beg" AS DECIMAL(19,2)) AS "期初未清", CAST(O."Rcv" AS DECIMAL(19,2)) AS "本期·收货暂估", CAST(O."Ret0" AS DECIMAL(19,2)) AS "本期·独立退货",
-               CAST(O."Ret" AS DECIMAL(19,2)) AS "本期·基于收货退货", CAST(O."Inv" AS DECIMAL(19,2)) AS "本期·开票冲回", CAST(O."Cnl" AS DECIMAL(19,2)) AS "本期·取消单",
-               CAST(O."EndA" AS DECIMAL(19,2)) AS "期末未清", CAST(IFNULL(A."Amt", 0) AS DECIMAL(19,2)) AS "期末未清（逐行）",
-               CAST(O."EndA" - IFNULL(A."Amt", 0) AS DECIMAL(19,2)) AS "勾稽差额"
+               CAST(ROUND(O."Beg", 2) AS DECIMAL(19,2)) AS "期初未清", CAST(ROUND(O."Rcv", 2) AS DECIMAL(19,2)) AS "本期·收货暂估", CAST(ROUND(O."Ret0", 2) AS DECIMAL(19,2)) AS "本期·独立退货",
+               CAST(ROUND(O."Ret", 2) AS DECIMAL(19,2)) AS "本期·基于收货退货", CAST(ROUND(O."Inv", 2) AS DECIMAL(19,2)) AS "本期·开票冲回", CAST(ROUND(O."Cnl", 2) AS DECIMAL(19,2)) AS "本期·取消单",
+               CAST(ROUND(O."EndA", 2) AS DECIMAL(19,2)) AS "期末未清", CAST(ROUND(IFNULL(A."Amt", 0), 2) AS DECIMAL(19,2)) AS "期末未清（逐行）",
+               CAST(ROUND(O."EndA" - IFNULL(A."Amt", 0), 2) AS DECIMAL(19,2)) AS "勾稽差额"
           FROM :o3 O LEFT JOIN :acc3 A ON A."CardCode" = O."CardCode" LEFT JOIN "OCRD" C ON C."CardCode" = O."CardCode"
          WHERE O."Beg" <> 0 OR O."EndA" <> 0 OR O."Rcv" <> 0 OR O."Ret0" <> 0 OR O."Ret" <> 0 OR O."Inv" <> 0 OR O."Cnl" <> 0 OR IFNULL(A."Amt", 0) <> 0
          ORDER BY O."CardCode";
@@ -1301,10 +1309,10 @@ BEGIN
                FROM "MTC_CA_F_RECON"(:rid) WHERE "Area" = 'AP' GROUP BY IFNULL("KeyCode", '');
         k4 = SELECT "CardCode" FROM :acc4 UNION SELECT "CardCode" FROM :rc4;
         SELECT K."CardCode" AS "供应商", C."CardName" AS "供应商名称",
-               CAST(IFNULL(A."Amt", 0) AS DECIMAL(19,2)) AS "报表未清合计", CAST(IFNULL(R."Biz", 0) AS DECIMAL(19,2)) AS "对账·业务端",
-               CAST(IFNULL(R."Fin", 0) AS DECIMAL(19,2)) AS "对账·总账 220202", CAST(IFNULL(R."Diff", 0) AS DECIMAL(19,2)) AS "对账·期末差额",
-               CAST(IFNULL(R."CurDiff", 0) AS DECIMAL(19,2)) AS "对账·本期差额",
-               CAST(IFNULL(A."Amt", 0) - IFNULL(R."Biz", 0) AS DECIMAL(19,2)) AS "报表 − 业务端"
+               CAST(ROUND(IFNULL(A."Amt", 0), 2) AS DECIMAL(19,2)) AS "报表未清合计", CAST(ROUND(IFNULL(R."Biz", 0), 2) AS DECIMAL(19,2)) AS "对账·业务端",
+               CAST(ROUND(IFNULL(R."Fin", 0), 2) AS DECIMAL(19,2)) AS "对账·总账 220202", CAST(ROUND(IFNULL(R."Diff", 0), 2) AS DECIMAL(19,2)) AS "对账·期末差额",
+               CAST(ROUND(IFNULL(R."CurDiff", 0), 2) AS DECIMAL(19,2)) AS "对账·本期差额",
+               CAST(ROUND(IFNULL(A."Amt", 0) - IFNULL(R."Biz", 0), 2) AS DECIMAL(19,2)) AS "报表 − 业务端"
           FROM :k4 K LEFT JOIN :acc4 A ON A."CardCode" = K."CardCode" LEFT JOIN :rc4 R ON R."CardCode" = K."CardCode"
           LEFT JOIN "OCRD" C ON C."CardCode" = K."CardCode"
          WHERE (:nVen = 0 OR EXISTS (SELECT 1 FROM :lVen X WHERE K."CardCode" LIKE X."P"))
@@ -1335,24 +1343,24 @@ BEGIN
                CASE L."AccrType" WHEN 'SUBFEE' THEN '委外加工费' ELSE '材料' END AS "暂估类型", L."ItemCode" AS "物料", L."Dscription" AS "物料描述",
                CAST(L."DocQty" AS DECIMAL(19,6)) AS "收货数量", CAST(L."InvQty" AS DECIMAL(19,6)) AS "已开票数量", CAST(L."RetQty" AS DECIMAL(19,6)) AS "已退货数量",
                CAST(L."OpenQty" AS DECIMAL(19,6)) AS "未清数量", CAST(L."UnitPrice" AS DECIMAL(19,6)) AS "暂估单价", L."PriceSrc" AS "暂估单价来源",
-               CAST(L."OpenAmt" AS DECIMAL(19,2)) AS "未清金额"
+               CAST(ROUND(L."OpenAmt", 2) AS DECIMAL(19,2)) AS "未清金额"
           FROM :lnx L LEFT JOIN "OCRD" C ON C."CardCode" = L."CardCode"
          ORDER BY L."CardCode", L."DocDate", L."DocEntry", L."LineNum";
     ELSEIF :STYPE = '1' THEN
         SELECT L."CardCode" AS "供应商", MAX(C."CardName") AS "供应商名称", L."ItemCode" AS "物料", MAX(L."Dscription") AS "物料描述",
-               COUNT(*) AS "行数", CAST(SUM(L."OpenQty") AS DECIMAL(19,6)) AS "未清数量", CAST(SUM(L."OpenAmt") AS DECIMAL(19,2)) AS "未清金额",
+               COUNT(*) AS "行数", CAST(SUM(L."OpenQty") AS DECIMAL(19,6)) AS "未清数量", CAST(ROUND(SUM(L."OpenAmt"), 2) AS DECIMAL(19,2)) AS "未清金额",
                MIN(L."DocDate") AS "最早收货日期", MAX(L."Age") AS "最长账龄天数"
           FROM :lnx L LEFT JOIN "OCRD" C ON C."CardCode" = L."CardCode"
          GROUP BY L."CardCode", L."ItemCode" ORDER BY L."CardCode", L."ItemCode";
     ELSE
         SELECT L."CardCode" AS "供应商", MAX(C."CardName") AS "供应商名称", COUNT(*) AS "行数",
-               CAST(SUM(L."OpenAmt") AS DECIMAL(19,2)) AS "未清金额",
-               CAST(SUM(CASE WHEN L."Age" <= 30 THEN L."OpenAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄·30 天内",
-               CAST(SUM(CASE WHEN L."Age" BETWEEN 31 AND 60 THEN L."OpenAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄·31–60 天",
-               CAST(SUM(CASE WHEN L."Age" BETWEEN 61 AND 90 THEN L."OpenAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄·61–90 天",
-               CAST(SUM(CASE WHEN L."Age" BETWEEN 91 AND 180 THEN L."OpenAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄·91–180 天",
-               CAST(SUM(CASE WHEN L."Age" > 180 THEN L."OpenAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄·180 天以上",
-               CAST(SUM(CASE WHEN L."AccrType" = 'SUBFEE' THEN L."OpenAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "其中委外加工费",
+               CAST(ROUND(SUM(L."OpenAmt"), 2) AS DECIMAL(19,2)) AS "未清金额",
+               CAST(ROUND(SUM(CASE WHEN L."Age" <= 30 THEN L."OpenAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄·30 天内",
+               CAST(ROUND(SUM(CASE WHEN L."Age" BETWEEN 31 AND 60 THEN L."OpenAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄·31–60 天",
+               CAST(ROUND(SUM(CASE WHEN L."Age" BETWEEN 61 AND 90 THEN L."OpenAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄·61–90 天",
+               CAST(ROUND(SUM(CASE WHEN L."Age" BETWEEN 91 AND 180 THEN L."OpenAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄·91–180 天",
+               CAST(ROUND(SUM(CASE WHEN L."Age" > 180 THEN L."OpenAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄·180 天以上",
+               CAST(ROUND(SUM(CASE WHEN L."AccrType" = 'SUBFEE' THEN L."OpenAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "其中委外加工费",
                MIN(L."DocDate") AS "最早收货日期"
           FROM :lnx L LEFT JOIN "OCRD" C ON C."CardCode" = L."CardCode"
          GROUP BY L."CardCode" ORDER BY L."CardCode";
@@ -1434,11 +1442,11 @@ BEGIN
                    CASE WHEN M."IsSample" = 'Y' AND M."K" <> 'RET' THEN M."Amount" ELSE 0 END, 0
               FROM "MTC_CA_R_GOODS_MOVE" M WHERE M."RunId" = :rid;
         SELECT H."CardCode" AS "客户", MAX(C."CardName") AS "客户名称",
-               CAST(SUM(F."Beg") AS DECIMAL(19,2)) AS "期初未开票成本", CAST(SUM(F."Iss") AS DECIMAL(19,2)) AS "本期·发货", CAST(SUM(F."Ret0") AS DECIMAL(19,2)) AS "本期·独立退货",
-               CAST(SUM(F."Inv") AS DECIMAL(19,2)) AS "本期·开票", CAST(SUM(F."Rin") AS DECIMAL(19,2)) AS "本期·贷项", CAST(SUM(F."Ret") AS DECIMAL(19,2)) AS "本期·基于交货退货",
-               CAST(SUM(F."Adj") AS DECIMAL(19,2)) AS "本期·尾差", CAST(SUM(F."Smp") AS DECIMAL(19,2)) AS "其中样品转出",
-               CAST(SUM(F."EndA") AS DECIMAL(19,2)) AS "期末未开票成本",
-               CAST(SUM(F."Beg" + F."Iss" - F."Ret0" - F."Inv" - F."Rin" - F."Ret" - F."Adj" - F."EndA") AS DECIMAL(19,2)) AS "勾稽差额"
+               CAST(ROUND(SUM(F."Beg"), 2) AS DECIMAL(19,2)) AS "期初未开票成本", CAST(ROUND(SUM(F."Iss"), 2) AS DECIMAL(19,2)) AS "本期·发货", CAST(ROUND(SUM(F."Ret0"), 2) AS DECIMAL(19,2)) AS "本期·独立退货",
+               CAST(ROUND(SUM(F."Inv"), 2) AS DECIMAL(19,2)) AS "本期·开票", CAST(ROUND(SUM(F."Rin"), 2) AS DECIMAL(19,2)) AS "本期·贷项", CAST(ROUND(SUM(F."Ret"), 2) AS DECIMAL(19,2)) AS "本期·基于交货退货",
+               CAST(ROUND(SUM(F."Adj"), 2) AS DECIMAL(19,2)) AS "本期·尾差", CAST(ROUND(SUM(F."Smp"), 2) AS DECIMAL(19,2)) AS "其中样品转出",
+               CAST(ROUND(SUM(F."EndA"), 2) AS DECIMAL(19,2)) AS "期末未开票成本",
+               CAST(ROUND(SUM(F."Beg" + F."Iss" - F."Ret0" - F."Inv" - F."Rin" - F."Ret" - F."Adj" - F."EndA"), 2) AS DECIMAL(19,2)) AS "勾稽差额"
           FROM :f F
           JOIN :hd2 H ON H."ObjType" = F."ObjType" AND H."DocEntry" = F."DocEntry" AND H."LineNum" = F."LineNum"
           LEFT JOIN "OCRD" C ON C."CardCode" = H."CardCode"
@@ -1469,9 +1477,9 @@ BEGIN
               FROM :lnx GROUP BY IFNULL("CustType", '');
         k = SELECT "CustType" FROM :g UNION SELECT "CustType" FROM :jd;
         SELECT K."CustType" AS "客户类型", MAX(J."TransCode") AS "计提凭证代码", MAX(G."Cnt") AS "未清行数",
-               CAST(IFNULL(MAX(G."Amt"), 0) AS DECIMAL(19,2)) AS "未开票成本", CAST(IFNULL(MAX(G."Smp"), 0) AS DECIMAL(19,2)) AS "其中样品",
-               CAST(IFNULL(MAX(J."Amt"), 0) AS DECIMAL(19,2)) AS "本期计提（贷 140601）",
-               CAST(IFNULL(MAX(G."Amt"), 0) - IFNULL(MAX(J."Amt"), 0) AS DECIMAL(19,2)) AS "差额"
+               CAST(ROUND(IFNULL(MAX(G."Amt"), 0), 2) AS DECIMAL(19,2)) AS "未开票成本", CAST(ROUND(IFNULL(MAX(G."Smp"), 0), 2) AS DECIMAL(19,2)) AS "其中样品",
+               CAST(ROUND(IFNULL(MAX(J."Amt"), 0), 2) AS DECIMAL(19,2)) AS "本期计提（贷 140601）",
+               CAST(ROUND(IFNULL(MAX(G."Amt"), 0) - IFNULL(MAX(J."Amt"), 0), 2) AS DECIMAL(19,2)) AS "差额"
           FROM :k K LEFT JOIN :g G ON G."CustType" = K."CustType" LEFT JOIN :jd J ON J."CustType" = K."CustType"
          GROUP BY K."CustType" ORDER BY K."CustType";
     ELSEIF :STYPE = '2' THEN
@@ -1480,27 +1488,135 @@ BEGIN
                L."DocDate" AS "交货日期", L."Age" AS "账龄天数", L."ItemCode" AS "物料", L."Dscription" AS "物料描述",
                CAST(L."DocQty" AS DECIMAL(19,6)) AS "交货数量", CAST(L."InvQty" AS DECIMAL(19,6)) AS "已开票数量", CAST(L."RetQty" AS DECIMAL(19,6)) AS "已退货数量",
                CAST(L."OpenQty" AS DECIMAL(19,6)) AS "未清数量", CAST(L."UnitCost" AS DECIMAL(19,6)) AS "单位成本", L."CostSrc" AS "单位成本来源",
-               CAST(L."CostAmt" AS DECIMAL(19,2)) AS "未清成本", CAST(L."SalAmt" AS DECIMAL(19,2)) AS "未开票销售金额"
+               CAST(ROUND(L."CostAmt", 2) AS DECIMAL(19,2)) AS "未清成本", CAST(ROUND(L."SalAmt", 2) AS DECIMAL(19,2)) AS "未开票销售金额"
           FROM :lnx L LEFT JOIN "OCRD" C ON C."CardCode" = L."CardCode"
          ORDER BY L."CardCode", L."DocDate", L."DocEntry", L."LineNum";
     ELSEIF :STYPE = '1' THEN
         SELECT L."CardCode" AS "客户", MAX(C."CardName") AS "客户名称", L."ItemCode" AS "物料", MAX(L."Dscription") AS "物料描述", COUNT(*) AS "行数",
-               CAST(SUM(L."OpenQty") AS DECIMAL(19,6)) AS "未清数量", CAST(SUM(L."CostAmt") AS DECIMAL(19,2)) AS "未清成本",
-               CAST(SUM(L."SalAmt") AS DECIMAL(19,2)) AS "未开票销售金额", MIN(L."DocDate") AS "最早交货日期", MAX(L."Age") AS "最长账龄天数"
+               CAST(SUM(L."OpenQty") AS DECIMAL(19,6)) AS "未清数量", CAST(ROUND(SUM(L."CostAmt"), 2) AS DECIMAL(19,2)) AS "未清成本",
+               CAST(ROUND(SUM(L."SalAmt"), 2) AS DECIMAL(19,2)) AS "未开票销售金额", MIN(L."DocDate") AS "最早交货日期", MAX(L."Age") AS "最长账龄天数"
           FROM :lnx L LEFT JOIN "OCRD" C ON C."CardCode" = L."CardCode"
          GROUP BY L."CardCode", L."ItemCode" ORDER BY L."CardCode", L."ItemCode";
     ELSE
         SELECT L."CardCode" AS "客户", MAX(C."CardName") AS "客户名称", MAX(L."CustType") AS "客户类型", COUNT(*) AS "行数",
-               CAST(SUM(L."CostAmt") AS DECIMAL(19,2)) AS "未清成本", CAST(SUM(L."SalAmt") AS DECIMAL(19,2)) AS "未开票销售金额",
-               CAST(SUM(CASE WHEN L."Age" <= 30 THEN L."CostAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄（成本）·30 天内",
-               CAST(SUM(CASE WHEN L."Age" BETWEEN 31 AND 60 THEN L."CostAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄（成本）·31–60 天",
-               CAST(SUM(CASE WHEN L."Age" BETWEEN 61 AND 90 THEN L."CostAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄（成本）·61–90 天",
-               CAST(SUM(CASE WHEN L."Age" BETWEEN 91 AND 180 THEN L."CostAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄（成本）·91–180 天",
-               CAST(SUM(CASE WHEN L."Age" > 180 THEN L."CostAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄（成本）·180 天以上",
-               CAST(SUM(CASE WHEN L."IsSample" = 'Y' THEN L."CostAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "其中样品",
+               CAST(ROUND(SUM(L."CostAmt"), 2) AS DECIMAL(19,2)) AS "未清成本", CAST(ROUND(SUM(L."SalAmt"), 2) AS DECIMAL(19,2)) AS "未开票销售金额",
+               CAST(ROUND(SUM(CASE WHEN L."Age" <= 30 THEN L."CostAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（成本）·30 天内",
+               CAST(ROUND(SUM(CASE WHEN L."Age" BETWEEN 31 AND 60 THEN L."CostAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（成本）·31–60 天",
+               CAST(ROUND(SUM(CASE WHEN L."Age" BETWEEN 61 AND 90 THEN L."CostAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（成本）·61–90 天",
+               CAST(ROUND(SUM(CASE WHEN L."Age" BETWEEN 91 AND 180 THEN L."CostAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（成本）·91–180 天",
+               CAST(ROUND(SUM(CASE WHEN L."Age" > 180 THEN L."CostAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（成本）·180 天以上",
+               CAST(ROUND(SUM(CASE WHEN L."IsSample" = 'Y' THEN L."CostAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "其中样品",
                MIN(L."DocDate") AS "最早交货日期"
           FROM :lnx L LEFT JOIN "OCRD" C ON C."CardCode" = L."CardCode"
          GROUP BY L."CardCode" ORDER BY L."CardCode";
+    END IF;
+END
+@@
+-- ---------------------------------------------------------------------
+-- R25 应收暂估明细表（已交货未开票，含退货；用户 2026-12-01，替代 reports/MTC_RPT_FI4103 的明细和凭证预览）：
+--     截至期末未开票的交货行（扣已开票、扣基于交货的退货）和不基于交货的退货（为负），含非库存物料行。
+-- 参数：Fc 账期, Cust 客户, CustType 客户类型（U_CustType）, SalType 销售订单类型（@MTC_SALORDTYPE.Name）, Item 物料,
+--       DocNum 交货单号 Num, Sample 样品（空 全部 / Y 只看样品 / N 排除样品）, AgeDays 账龄 ≥ 天数,
+--       STYPE 0 按客户（含账龄分段）/ 1 单据行 / 2 与 AR01 / AR02 凭证核对
+-- 口径：MTC_CA_R_AR_ACCR（P72）、R_JDT（AR01 国内 / AR02 国外）。只按单据日期截止：期末之后才开票、关闭的交货照样列出（FI4103 看 LineStatus 和当前未清数量）。
+--       金额同 FI4103：未税 = 未清数量 × 行单价，含税 = 未清数量 × 含税单价（原币），本币 = 原币 × 交货单汇率；税额 = 含税 − 未税。账龄 = 期末日 − 交货日期。
+--       样品、没有客户类型的行列出但不计提（凭证代码为空）。
+-- 勾稽：凭证代码非空的行合计 = AR01 + AR02 凭证（STYPE 2，V19）。
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE PROCEDURE "MTC_CA_RPT_25_ARACCR" (
+    IN Fc NVARCHAR(10), IN Cust NVARCHAR(5000), IN CustType NVARCHAR(200), IN SalType NVARCHAR(500), IN Item NVARCHAR(5000),
+    IN DocNum NVARCHAR(5000), IN Sample NVARCHAR(1), IN AgeDays NVARCHAR(10), IN STYPE NVARCHAR(1))
+LANGUAGE SQLSCRIPT READS SQL DATA AS
+BEGIN
+    DECLARE rid BIGINT; DECLARE fc NVARCHAR(10); DECLARE d1 DATE; DECLARE n INT;
+    DECLARE nCust INT; DECLARE nCt INT; DECLARE nSt INT; DECLARE nItem INT; DECLARE nDoc INT;
+    DECLARE arDom NVARCHAR(15); DECLARE arExp NVARCHAR(15); DECLARE arVat NVARCHAR(15);
+    DECLARE age INT := TO_INTEGER(IFNULL(NULLIF(TRIM(:AgeDays), ''), '0'));
+    IF "MTC_CA_F_RPT_HISTONLY"(:Fc, :Fc) = 'Y' THEN
+        SELECT '历史期（旧框架回填）没有应收暂估的结果，请用旧报表 MTC_RPT_FI4103 查看' AS "说明" FROM DUMMY;
+        RETURN;
+    END IF;
+    SELECT MAX("RunId"), MAX("FcCode"), MAX("D1") INTO rid, fc, d1 FROM "MTC_CA_F_RPT_RUN"(:Fc, :Fc);
+    IF :rid IS NULL THEN
+        SELECT '这个账期没有成功的正式计算（看 R00）' AS "说明" FROM DUMMY;
+        RETURN;
+    END IF;
+    SELECT COUNT(*) INTO n FROM "MTC_CA_R_AR_ACCR" WHERE "RunId" = :rid;
+    IF :n = 0 THEN
+        SELECT '运行 ' || TO_NVARCHAR(:rid) || ' 没有应收暂估明细：没有未开票交货，或这次计算早于应收暂估上线（2026-12-01），重新计算后才有' AS "说明" FROM DUMMY;
+        RETURN;
+    END IF;
+    lCust = SELECT "V", "P" FROM "MTC_CA_F_RPT_LIST"(:Cust);     SELECT COUNT(*) INTO nCust FROM :lCust;
+    lCt   = SELECT "V", "P" FROM "MTC_CA_F_RPT_LIST"(:CustType); SELECT COUNT(*) INTO nCt FROM :lCt;
+    lSt   = SELECT "V", "P" FROM "MTC_CA_F_RPT_LIST"(:SalType);  SELECT COUNT(*) INTO nSt FROM :lSt;
+    lItem = SELECT "V", "P" FROM "MTC_CA_F_RPT_LIST"(:Item);     SELECT COUNT(*) INTO nItem FROM :lItem;
+    lDoc  = SELECT "V", "P" FROM "MTC_CA_F_RPT_LIST"(:DocNum);   SELECT COUNT(*) INTO nDoc FROM :lDoc;
+    lnx = SELECT A.*, DAYS_BETWEEN(A."DocDate", :d1) AS "Age"
+            FROM "MTC_CA_R_AR_ACCR" A
+           WHERE A."RunId" = :rid
+             AND (:nCust = 0 OR EXISTS (SELECT 1 FROM :lCust X WHERE A."CardCode" LIKE X."P"))
+             AND (:nCt = 0 OR EXISTS (SELECT 1 FROM :lCt X WHERE A."CustType" = X."V"))
+             AND (:nSt = 0 OR EXISTS (SELECT 1 FROM :lSt X WHERE A."SalType" = X."V"))
+             AND (:nItem = 0 OR EXISTS (SELECT 1 FROM :lItem X WHERE A."ItemCode" LIKE X."P"))
+             AND (:nDoc = 0 OR EXISTS (SELECT 1 FROM :lDoc X WHERE TO_NVARCHAR(A."DocNum") LIKE X."P"))
+             AND (IFNULL(:Sample, '') = '' OR A."IsSample" = :Sample)
+             AND DAYS_BETWEEN(A."DocDate", :d1) >= :age;
+    IF :STYPE = '2' THEN
+        arDom := "MTC_CA_F_ACCT"('AR_ACCR_DOM', :fc);
+        arExp := "MTC_CA_F_ACCT"('AR_ACCR_EXP', :fc);
+        arVat := IFNULL("MTC_CA_F_ACCT"('AR_ACCR_VAT', :fc), "MTC_CA_F_ACCT"('VAT_OUT', :fc));
+        -- 核对不受筛选条件影响：取本次运行全部行
+        b = SELECT IFNULL("TransCode", CASE WHEN "IsSample" = 'Y' THEN '不计提·样品' ELSE '不计提·没有客户类型' END) AS "K",
+                   COUNT(*) AS "Cnt", SUM("GrossLC") AS "Gross", SUM("NetLC") AS "Net", SUM("VatLC") AS "Vat"
+              FROM "MTC_CA_R_AR_ACCR" WHERE "RunId" = :rid
+             GROUP BY IFNULL("TransCode", CASE WHEN "IsSample" = 'Y' THEN '不计提·样品' ELSE '不计提·没有客户类型' END);
+        j = SELECT "TransCode" AS "K",
+                   SUM(CASE WHEN "AcctCode" IN (:arDom, :arExp) THEN "Debit" - "Credit" ELSE 0 END) AS "Gross",
+                   SUM(CASE WHEN "AcctCode" NOT IN (:arDom, :arExp) AND "AcctCode" <> :arVat THEN "Credit" - "Debit" ELSE 0 END) AS "Net",
+                   SUM(CASE WHEN "AcctCode" = :arVat THEN "Credit" - "Debit" ELSE 0 END) AS "Vat"
+              FROM "MTC_CA_R_JDT" WHERE "RunId" = :rid AND "TransCode" IN ('AR01', 'AR02')
+             GROUP BY "TransCode";
+        k = SELECT "K" FROM :b UNION SELECT "K" FROM :j;
+        SELECT K."K" AS "凭证代码", MAX(B."Cnt") AS "未清行数",
+               CAST(ROUND(IFNULL(MAX(B."Gross"), 0), 2) AS DECIMAL(19,2)) AS "业务·含税（本币）",
+               CAST(ROUND(IFNULL(MAX(J."Gross"), 0), 2) AS DECIMAL(19,2)) AS "凭证·借应收暂估",
+               CAST(ROUND(IFNULL(MAX(B."Net"), 0), 2) AS DECIMAL(19,2)) AS "业务·未税（本币）",
+               CAST(ROUND(IFNULL(MAX(J."Net"), 0), 2) AS DECIMAL(19,2)) AS "凭证·贷收入",
+               CAST(ROUND(IFNULL(MAX(B."Vat"), 0), 2) AS DECIMAL(19,2)) AS "业务·税额（本币）",
+               CAST(ROUND(IFNULL(MAX(J."Vat"), 0), 2) AS DECIMAL(19,2)) AS "凭证·贷销项税",
+               CAST(ROUND(CASE WHEN K."K" IN ('AR01', 'AR02')
+                               THEN ABS(IFNULL(MAX(B."Gross"), 0) - IFNULL(MAX(J."Gross"), 0)) + ABS(IFNULL(MAX(B."Net"), 0) - IFNULL(MAX(J."Net"), 0))
+                                    + ABS(IFNULL(MAX(B."Vat"), 0) - IFNULL(MAX(J."Vat"), 0)) ELSE 0 END, 2) AS DECIMAL(19,2)) AS "差额绝对值合计"
+          FROM :k K LEFT JOIN :b B ON B."K" = K."K" LEFT JOIN :j J ON J."K" = K."K"
+         GROUP BY K."K" ORDER BY K."K";
+    ELSEIF :STYPE = '1' THEN
+        SELECT L."CardCode" AS "客户", C."CardName" AS "客户名称", L."CustType" AS "客户类型", L."SalType" AS "销售订单类型", L."IsSample" AS "样品",
+               L."TransCode" AS "凭证代码", CASE L."ObjType" WHEN '15' THEN '交货' ELSE '退货' END AS "单据", L."DocNum" AS "单号 Num", L."DocEntry" AS "单号 Entry",
+               L."LineNum" AS "行号", L."DocDate" AS "交货日期", L."Age" AS "账龄天数", L."ItemCode" AS "物料", I."ItemName" AS "物料名称",
+               CASE WHEN L."InvntItem" = 'Y' THEN '是' ELSE '否' END AS "库存物料",
+               CAST(ROUND(L."DocQty", 6) AS DECIMAL(19,6)) AS "交货数量", CAST(ROUND(L."InvQty", 6) AS DECIMAL(19,6)) AS "已开票数量",
+               CAST(ROUND(L."RetQty", 6) AS DECIMAL(19,6)) AS "已退货数量", CAST(ROUND(L."OpenQty", 6) AS DECIMAL(19,6)) AS "未清数量",
+               L."DocCur" AS "币种", CAST(ROUND(L."DocRate", 6) AS DECIMAL(19,6)) AS "汇率",
+               CAST(ROUND(L."Price", 6) AS DECIMAL(19,6)) AS "未税单价（原币）", CAST(ROUND(L."PriceAfVAT", 6) AS DECIMAL(19,6)) AS "含税单价（原币）",
+               CAST(ROUND(L."NetFC", 2) AS DECIMAL(19,2)) AS "原币·未税", CAST(ROUND(L."VatFC", 2) AS DECIMAL(19,2)) AS "原币·税额", CAST(ROUND(L."GrossFC", 2) AS DECIMAL(19,2)) AS "原币·含税",
+               CAST(ROUND(L."NetLC", 2) AS DECIMAL(19,2)) AS "本币·未税", CAST(ROUND(L."VatLC", 2) AS DECIMAL(19,2)) AS "本币·税额", CAST(ROUND(L."GrossLC", 2) AS DECIMAL(19,2)) AS "本币·含税",
+               L."RevAcct" AS "收入科目", L."ArAcct" AS "应收暂估科目"
+          FROM :lnx L LEFT JOIN "OCRD" C ON C."CardCode" = L."CardCode" LEFT JOIN "OITM" I ON I."ItemCode" = L."ItemCode"
+         ORDER BY L."CardCode", L."DocDate", L."DocEntry", L."LineNum";
+    ELSE
+        SELECT L."CardCode" AS "客户", MAX(C."CardName") AS "客户名称", MAX(L."CustType") AS "客户类型", L."DocCur" AS "币种", COUNT(*) AS "行数",
+               CAST(ROUND(SUM(L."GrossFC"), 2) AS DECIMAL(19,2)) AS "原币·含税",
+               CAST(ROUND(SUM(L."NetLC"), 2) AS DECIMAL(19,2)) AS "本币·未税", CAST(ROUND(SUM(L."VatLC"), 2) AS DECIMAL(19,2)) AS "本币·税额",
+               CAST(ROUND(SUM(L."GrossLC"), 2) AS DECIMAL(19,2)) AS "本币·含税",
+               CAST(ROUND(SUM(CASE WHEN L."TransCode" IS NOT NULL THEN L."GrossLC" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "其中计提（含税）",
+               CAST(ROUND(SUM(CASE WHEN L."Age" <= 30 THEN L."GrossLC" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（含税）·30 天内",
+               CAST(ROUND(SUM(CASE WHEN L."Age" BETWEEN 31 AND 60 THEN L."GrossLC" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（含税）·31–60 天",
+               CAST(ROUND(SUM(CASE WHEN L."Age" BETWEEN 61 AND 90 THEN L."GrossLC" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（含税）·61–90 天",
+               CAST(ROUND(SUM(CASE WHEN L."Age" BETWEEN 91 AND 180 THEN L."GrossLC" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（含税）·91–180 天",
+               CAST(ROUND(SUM(CASE WHEN L."Age" > 180 THEN L."GrossLC" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（含税）·180 天以上",
+               MIN(L."DocDate") AS "最早交货日期"
+          FROM :lnx L LEFT JOIN "OCRD" C ON C."CardCode" = L."CardCode"
+         GROUP BY L."CardCode", L."DocCur" ORDER BY L."CardCode", L."DocCur";
     END IF;
 END
 @@
@@ -1586,7 +1702,7 @@ BEGIN
                CAST(P."Q1" AS DECIMAL(19,6)) AS "完工数量·本期", CAST(P."Q0" AS DECIMAL(19,6)) AS "完工数量·对比期",
                CAST(P."A1" / P."Q1" AS DECIMAL(19,6)) AS "单位成本·本期", CAST(P."A0" / P."Q0" AS DECIMAL(19,6)) AS "单位成本·对比期",
                CAST(P."A1" / P."Q1" - P."A0" / P."Q0" AS DECIMAL(19,6)) AS "单位成本·变动",
-               CAST((P."A1" / P."Q1" - P."A0" / P."Q0") * 100 / NULLIF(P."A0" / P."Q0", 0) AS DECIMAL(19,2)) AS "单位成本·变动 %",
+               CAST(ROUND((P."A1" / P."Q1" - P."A0" / P."Q0") * 100 / NULLIF(P."A0" / P."Q0", 0), 2) AS DECIMAL(19,2)) AS "单位成本·变动 %",
                CAST(IFNULL(X."EP", 0) AS DECIMAL(19,6)) AS "因素·材料价格", CAST(IFNULL(X."EU", 0) AS DECIMAL(19,6)) AS "因素·材料用量",
                CAST(CASE WHEN P."H1" <> 0 AND P."H0" <> 0 THEN (P."F1" / P."H1" - P."F0" / P."H0") * (P."H1" / P."Q1") ELSE P."F1" / P."Q1" - P."F0" / P."Q0" END AS DECIMAL(19,6)) AS "因素·费率",
                CAST(CASE WHEN P."H1" <> 0 AND P."H0" <> 0 THEN (P."H1" / P."Q1" - P."H0" / P."Q0") * (P."F0" / P."H0") ELSE 0 END AS DECIMAL(19,6)) AS "因素·工时",
@@ -1660,8 +1776,8 @@ BEGIN
     SELECT X."Prod" AS "产品", PM."ItemName" AS "产品名称", X."FcCode" AS "账期", "MTC_CA_F_RPT_OTNAME"(X."OrderType") AS "订单单据", X."OrderNum" AS "订单号 Num",
            X."Mat" AS "材料", MM."ItemName" AS "材料名称", X."Cnt" AS "订单数", CAST(X."CumQ" AS DECIMAL(19,6)) AS "累计完工数",
            CAST(X."PQ" AS DECIMAL(19,6)) AS "订单计划用量", CAST(X."SQ" AS DECIMAL(19,6)) AS "按完工折算标准用量", CAST(X."AQ" AS DECIMAL(19,6)) AS "实际领用",
-           CAST(X."AQ" - X."SQ" AS DECIMAL(19,6)) AS "差异·数量", CAST((X."AQ" - X."SQ") * 100 / NULLIF(X."SQ", 0) AS DECIMAL(19,2)) AS "差异·%",
-           CAST(X."AA" / NULLIF(X."AQ", 0) AS DECIMAL(19,6)) AS "平均领料单价", CAST(X."DA" AS DECIMAL(19,2)) AS "差异·金额", X."Note" AS "说明"
+           CAST(X."AQ" - X."SQ" AS DECIMAL(19,6)) AS "差异·数量", CAST(ROUND((X."AQ" - X."SQ") * 100 / NULLIF(X."SQ", 0), 2) AS DECIMAL(19,2)) AS "差异·%",
+           CAST(X."AA" / NULLIF(X."AQ", 0) AS DECIMAL(19,6)) AS "平均领料单价", CAST(ROUND(X."DA", 2) AS DECIMAL(19,2)) AS "差异·金额", X."Note" AS "说明"
       FROM :o X LEFT JOIN "OITM" PM ON PM."ItemCode" = X."Prod" LEFT JOIN "OITM" MM ON MM."ItemCode" = X."Mat"
      WHERE :th = 0 OR X."SQ" = 0 OR X."AQ" = 0 OR ABS(X."AQ" - X."SQ") * 100 >= :th * ABS(X."SQ")
      ORDER BY X."Prod", X."FcCode", X."OrderNum", ABS(X."DA") DESC, X."Mat";
@@ -1738,9 +1854,9 @@ BEGIN
         SELECT CASE F."ObjType" WHEN '13' THEN '应收发票' WHEN '14' THEN '应收贷项' WHEN '15' THEN '交货（尾差）' ELSE '退货（尾差）' END AS "单据",
                F."DocNum" AS "单号 Num", F."DocEntry" AS "单号 Entry", F."LineNum" AS "行号", F."DocDate" AS "日期", F."CardCode" AS "客户", F."CardName" AS "客户名称",
                F."CustType" AS "客户类型", F."SalType" AS "销售订单类型", F."IsSample" AS "样品", F."ItemCode" AS "物料", F."Dscription" AS "物料描述",
-               F."Qty" AS "数量", CAST(F."Rev" AS DECIMAL(19,2)) AS "销售收入", CAST(F."Cost" AS DECIMAL(19,2)) AS "销售成本",
-               CAST(F."Rev" - IFNULL(F."Cost", 0) AS DECIMAL(19,2)) AS "毛利",
-               CAST((F."Rev" - IFNULL(F."Cost", 0)) * 100 / NULLIF(F."Rev", 0) AS DECIMAL(19,2)) AS "毛利率 %", F."Note" AS "说明"
+               F."Qty" AS "数量", CAST(ROUND(F."Rev", 2) AS DECIMAL(19,2)) AS "销售收入", CAST(ROUND(F."Cost", 2) AS DECIMAL(19,2)) AS "销售成本",
+               CAST(ROUND(F."Rev" - IFNULL(F."Cost", 0), 2) AS DECIMAL(19,2)) AS "毛利",
+               CAST(ROUND((F."Rev" - IFNULL(F."Cost", 0)) * 100 / NULLIF(F."Rev", 0), 2) AS DECIMAL(19,2)) AS "毛利率 %", F."Note" AS "说明"
           FROM :f F ORDER BY F."DocDate", F."ObjType", F."DocEntry", F."LineNum";
     ELSE
         -- 分组键先在子查询里算好（HANA 不认 SELECT / GROUP BY 中带参数的 CASE 是同一表达式）
@@ -1748,11 +1864,11 @@ BEGIN
                MAX(CASE WHEN :STYPE IN ('1', '2') THEN F."CustType" END) AS "客户类型",
                F."KItem" AS "物料",
                MAX(CASE WHEN :STYPE IN ('0', '2') OR IFNULL(:STYPE, '') = '' THEN F."ItemName" END) AS "物料名称",
-               CAST(SUM(F."Qty") AS DECIMAL(19,6)) AS "数量", CAST(SUM(F."Rev") AS DECIMAL(19,2)) AS "销售收入", CAST(SUM(IFNULL(F."Cost", 0)) AS DECIMAL(19,2)) AS "销售成本",
-               CAST(SUM(F."Rev") - SUM(IFNULL(F."Cost", 0)) AS DECIMAL(19,2)) AS "毛利",
-               CAST((SUM(F."Rev") - SUM(IFNULL(F."Cost", 0))) * 100 / NULLIF(SUM(F."Rev"), 0) AS DECIMAL(19,2)) AS "毛利率 %",
+               CAST(SUM(F."Qty") AS DECIMAL(19,6)) AS "数量", CAST(ROUND(SUM(F."Rev"), 2) AS DECIMAL(19,2)) AS "销售收入", CAST(ROUND(SUM(IFNULL(F."Cost", 0)), 2) AS DECIMAL(19,2)) AS "销售成本",
+               CAST(ROUND(SUM(F."Rev") - SUM(IFNULL(F."Cost", 0)), 2) AS DECIMAL(19,2)) AS "毛利",
+               CAST(ROUND((SUM(F."Rev") - SUM(IFNULL(F."Cost", 0))) * 100 / NULLIF(SUM(F."Rev"), 0), 2) AS DECIMAL(19,2)) AS "毛利率 %",
                CAST(SUM(F."Rev") / NULLIF(SUM(F."Qty"), 0) AS DECIMAL(19,6)) AS "单位售价", CAST(SUM(IFNULL(F."Cost", 0)) / NULLIF(SUM(F."Qty"), 0) AS DECIMAL(19,6)) AS "单位成本",
-               CAST(SUM(CASE WHEN F."Note" = '无交货成本' THEN F."Rev" ELSE 0 END) AS DECIMAL(19,2)) AS "其中无交货成本的收入"
+               CAST(ROUND(SUM(CASE WHEN F."Note" = '无交货成本' THEN F."Rev" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "其中无交货成本的收入"
           FROM (SELECT B.*, CASE WHEN :STYPE IN ('1', '2') THEN B."CardCode" END AS "KCard",
                        CASE WHEN :STYPE IN ('0', '2') OR IFNULL(:STYPE, '') = '' THEN B."ItemCode" END AS "KItem"
                   FROM :f B) F
@@ -1788,14 +1904,14 @@ BEGIN
           FROM :p P LEFT JOIN :a A ON A."RunId" = P."RunId" AND A."PoolCode" = P."PoolCode" AND A."Elem" = P."Elem"
          WHERE (:el = '' OR P."Elem" = :el) AND (:nPool = 0 OR EXISTS (SELECT 1 FROM :lPool X WHERE P."PoolCode" = X."V"));
     SELECT T."PoolCode" AS "费用池", C."PoolName" AS "费用池名称", CASE T."Elem" WHEN 'MFG' THEN '制造' ELSE '人工' END AS "要素", T."FcCode" AS "账期",
-           CAST(T."Amt" AS DECIMAL(19,2)) AS "归集金额", CAST(T."Alloc" AS DECIMAL(19,2)) AS "已分配", CAST(T."Amt" - T."Alloc" AS DECIMAL(19,2)) AS "未分配",
+           CAST(ROUND(T."Amt", 2) AS DECIMAL(19,2)) AS "归集金额", CAST(ROUND(T."Alloc", 2) AS DECIMAL(19,2)) AS "已分配", CAST(ROUND(T."Amt" - T."Alloc", 2) AS DECIMAL(19,2)) AS "未分配",
            T."Cnt" AS "分配订单数", CAST(T."Q" AS DECIMAL(19,6)) AS "入库数量", CAST(T."W" AS DECIMAL(19,6)) AS "工时",
            CAST(T."Rate" AS DECIMAL(19,6)) AS "每工时费用",
            CAST(LAG(T."Rate") OVER (PARTITION BY T."PoolCode", T."Elem" ORDER BY T."FcCode") AS DECIMAL(19,6)) AS "上期每工时费用",
-           CAST((T."Rate" - LAG(T."Rate") OVER (PARTITION BY T."PoolCode", T."Elem" ORDER BY T."FcCode")) * 100
-                / NULLIF(LAG(T."Rate") OVER (PARTITION BY T."PoolCode", T."Elem" ORDER BY T."FcCode"), 0) AS DECIMAL(19,2)) AS "环比 %",
-           CAST((T."Amt" - LAG(T."Amt") OVER (PARTITION BY T."PoolCode", T."Elem" ORDER BY T."FcCode")) * 100
-                / NULLIF(LAG(T."Amt") OVER (PARTITION BY T."PoolCode", T."Elem" ORDER BY T."FcCode"), 0) AS DECIMAL(19,2)) AS "归集额环比 %"
+           CAST(ROUND((T."Rate" - LAG(T."Rate") OVER (PARTITION BY T."PoolCode", T."Elem" ORDER BY T."FcCode")) * 100
+                / NULLIF(LAG(T."Rate") OVER (PARTITION BY T."PoolCode", T."Elem" ORDER BY T."FcCode"), 0), 2) AS DECIMAL(19,2)) AS "环比 %",
+           CAST(ROUND((T."Amt" - LAG(T."Amt") OVER (PARTITION BY T."PoolCode", T."Elem" ORDER BY T."FcCode")) * 100
+                / NULLIF(LAG(T."Amt") OVER (PARTITION BY T."PoolCode", T."Elem" ORDER BY T."FcCode"), 0), 2) AS DECIMAL(19,2)) AS "归集额环比 %"
       FROM :t T LEFT JOIN "MTC_CA_C_POOL" C ON C."PoolCode" = T."PoolCode"
      ORDER BY T."PoolCode", T."Elem", T."FcCode";
 END
@@ -1846,10 +1962,10 @@ BEGIN
                GROUP BY "ItemCode";
         SELECT X."Cls" AS "存货类别", X."Grp" AS "物料组", X."ItemCode" AS "物料", MAX(X."ItemName") AS "名称",
                CAST(SUM(CASE WHEN X."W" = 'C' THEN X."Qty" END) AS DECIMAL(19,6)) AS "本期末·数量",
-               CAST(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE 0 END) AS DECIMAL(19,2)) AS "本期末·金额",
-               CAST(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE 0 END) * 100 / NULLIF(:tot, 0) AS DECIMAL(19,4)) AS "本期末·占比 %",
-               CAST(SUM(CASE WHEN X."W" = 'P' THEN X."Amt" ELSE 0 END) AS DECIMAL(19,2)) AS "对比期末·金额",
-               CAST(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE -X."Amt" END) AS DECIMAL(19,2)) AS "变动",
+               CAST(ROUND(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "本期末·金额",
+               CAST(ROUND(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE 0 END) * 100 / NULLIF(:tot, 0), 4) AS DECIMAL(19,4)) AS "本期末·占比 %",
+               CAST(ROUND(SUM(CASE WHEN X."W" = 'P' THEN X."Amt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "对比期末·金额",
+               CAST(ROUND(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE -X."Amt" END), 2) AS DECIMAL(19,2)) AS "变动",
                MAX(L."LastDate") AS "最后动账日期", MONTHS_BETWEEN(MAX(L."LastDate"), :d1) AS "无动账月数"
           FROM :c2 X LEFT JOIN :lst L ON X."Kind" = 'STOCK' AND L."ItemCode" = X."ItemCode"
          GROUP BY X."Cls", X."Grp", X."ItemCode"
@@ -1858,11 +1974,11 @@ BEGIN
         -- 分组键先在子查询里算好（HANA 不认 SELECT / GROUP BY 中带参数的 CASE 是同一表达式）
         SELECT X."Cls" AS "存货类别", X."KGrp" AS "物料组", MAX(G."ItmsGrpNam") AS "物料组名称",
                COUNT(DISTINCT CASE WHEN X."W" = 'C' THEN X."ItemCode" END) AS "物料数",
-               CAST(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE 0 END) AS DECIMAL(19,2)) AS "本期末·金额",
-               CAST(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE 0 END) * 100 / NULLIF(:tot, 0) AS DECIMAL(19,4)) AS "本期末·占比 %",
-               CAST(SUM(CASE WHEN X."W" = 'P' THEN X."Amt" ELSE 0 END) AS DECIMAL(19,2)) AS "对比期末·金额",
-               CAST(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE -X."Amt" END) AS DECIMAL(19,2)) AS "变动",
-               CAST(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE -X."Amt" END) * 100 / NULLIF(SUM(CASE WHEN X."W" = 'P' THEN X."Amt" ELSE 0 END), 0) AS DECIMAL(19,2)) AS "变动 %"
+               CAST(ROUND(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "本期末·金额",
+               CAST(ROUND(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE 0 END) * 100 / NULLIF(:tot, 0), 4) AS DECIMAL(19,4)) AS "本期末·占比 %",
+               CAST(ROUND(SUM(CASE WHEN X."W" = 'P' THEN X."Amt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "对比期末·金额",
+               CAST(ROUND(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE -X."Amt" END), 2) AS DECIMAL(19,2)) AS "变动",
+               CAST(ROUND(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE -X."Amt" END) * 100 / NULLIF(SUM(CASE WHEN X."W" = 'P' THEN X."Amt" ELSE 0 END), 0), 2) AS DECIMAL(19,2)) AS "变动 %"
           FROM (SELECT C.*, CASE WHEN :STYPE = '1' THEN C."Grp" END AS "KGrp" FROM :c2 C) X
           LEFT JOIN "OITB" G ON TO_NVARCHAR(G."ItmsGrpCod") = X."KGrp"
          GROUP BY X."Cls", X."KGrp"
@@ -1950,51 +2066,51 @@ BEGIN
              + ABS(G."WMat") + ABS(G."WLab") + ABS(G."WMfg") + ABS(G."WSub") >= 0.005;
     IF :STYPE = '1' THEN
         SELECT R."KProd" AS "产品", M."ItemName" AS "产品名称", TO_NVARCHAR(M."ItmsGrpCod") AS "物料组", R."Cnt" AS "订单数",
-               CAST(R."BMat" AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(R."BLab" AS DECIMAL(19,2)) AS "期初在产品·人工",
-               CAST(R."BMfg" AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(R."BSub" AS DECIMAL(19,2)) AS "期初在产品·委外", CAST(R."B" AS DECIMAL(19,2)) AS "期初在产品·合计",
-               CAST(R."Iss" AS DECIMAL(19,2)) AS "本期·领料", CAST(R."Alc" AS DECIMAL(19,2)) AS "本期·本级分摊",
-               CAST(R."Car" AS DECIMAL(19,2)) AS "本期·完工转出", CAST(R."Cls" AS DECIMAL(19,2)) AS "本期·关单差异",
-               CAST(R."WMat" AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(R."WLab" AS DECIMAL(19,2)) AS "期末在产品·人工",
-               CAST(R."WMfg" AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(R."WSub" AS DECIMAL(19,2)) AS "期末在产品·委外", CAST(R."W" AS DECIMAL(19,2)) AS "期末在产品·合计",
-               CAST(R."B" + R."Iss" + R."Alc" - R."Car" - R."Cls" - R."W" AS DECIMAL(19,2)) AS "勾稽差额"
+               CAST(ROUND(R."BMat", 2) AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(ROUND(R."BLab", 2) AS DECIMAL(19,2)) AS "期初在产品·人工",
+               CAST(ROUND(R."BMfg", 2) AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(ROUND(R."BSub", 2) AS DECIMAL(19,2)) AS "期初在产品·委外", CAST(ROUND(R."B", 2) AS DECIMAL(19,2)) AS "期初在产品·合计",
+               CAST(ROUND(R."Iss", 2) AS DECIMAL(19,2)) AS "本期·领料", CAST(ROUND(R."Alc", 2) AS DECIMAL(19,2)) AS "本期·本级分摊",
+               CAST(ROUND(R."Car", 2) AS DECIMAL(19,2)) AS "本期·完工转出", CAST(ROUND(R."Cls", 2) AS DECIMAL(19,2)) AS "本期·关单差异",
+               CAST(ROUND(R."WMat", 2) AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(ROUND(R."WLab", 2) AS DECIMAL(19,2)) AS "期末在产品·人工",
+               CAST(ROUND(R."WMfg", 2) AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(ROUND(R."WSub", 2) AS DECIMAL(19,2)) AS "期末在产品·委外", CAST(ROUND(R."W", 2) AS DECIMAL(19,2)) AS "期末在产品·合计",
+               CAST(ROUND(R."B" + R."Iss" + R."Alc" - R."Car" - R."Cls" - R."W", 2) AS DECIMAL(19,2)) AS "勾稽差额"
           FROM :r R LEFT JOIN "OITM" M ON M."ItemCode" = R."KProd"
          ORDER BY R."KProd";
     ELSEIF :STYPE = '2' THEN
         SELECT R."KMat" AS "材料",
                CASE R."KMat" WHEN '#SUBFEE' THEN '委外加工费' WHEN '#ALLOC' THEN '本级分摊（人工 + 制造，随完工全部转出）' ELSE M."ItemName" END AS "材料名称",
                TO_NVARCHAR(M."ItmsGrpCod") AS "物料组", R."Cnt" AS "订单数",
-               CAST(R."BMat" AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(R."BLab" AS DECIMAL(19,2)) AS "期初在产品·人工",
-               CAST(R."BMfg" AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(R."BSub" AS DECIMAL(19,2)) AS "期初在产品·委外", CAST(R."B" AS DECIMAL(19,2)) AS "期初在产品·合计",
-               CAST(R."Iss" AS DECIMAL(19,2)) AS "本期·领料", CAST(R."Alc" AS DECIMAL(19,2)) AS "本期·本级分摊",
-               CAST(R."Car" AS DECIMAL(19,2)) AS "本期·完工转出", CAST(R."Cls" AS DECIMAL(19,2)) AS "本期·关单差异",
-               CAST(R."WMat" AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(R."WLab" AS DECIMAL(19,2)) AS "期末在产品·人工",
-               CAST(R."WMfg" AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(R."WSub" AS DECIMAL(19,2)) AS "期末在产品·委外", CAST(R."W" AS DECIMAL(19,2)) AS "期末在产品·合计",
-               CAST(R."B" + R."Iss" + R."Alc" - R."Car" - R."Cls" - R."W" AS DECIMAL(19,2)) AS "勾稽差额"
+               CAST(ROUND(R."BMat", 2) AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(ROUND(R."BLab", 2) AS DECIMAL(19,2)) AS "期初在产品·人工",
+               CAST(ROUND(R."BMfg", 2) AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(ROUND(R."BSub", 2) AS DECIMAL(19,2)) AS "期初在产品·委外", CAST(ROUND(R."B", 2) AS DECIMAL(19,2)) AS "期初在产品·合计",
+               CAST(ROUND(R."Iss", 2) AS DECIMAL(19,2)) AS "本期·领料", CAST(ROUND(R."Alc", 2) AS DECIMAL(19,2)) AS "本期·本级分摊",
+               CAST(ROUND(R."Car", 2) AS DECIMAL(19,2)) AS "本期·完工转出", CAST(ROUND(R."Cls", 2) AS DECIMAL(19,2)) AS "本期·关单差异",
+               CAST(ROUND(R."WMat", 2) AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(ROUND(R."WLab", 2) AS DECIMAL(19,2)) AS "期末在产品·人工",
+               CAST(ROUND(R."WMfg", 2) AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(ROUND(R."WSub", 2) AS DECIMAL(19,2)) AS "期末在产品·委外", CAST(ROUND(R."W", 2) AS DECIMAL(19,2)) AS "期末在产品·合计",
+               CAST(ROUND(R."B" + R."Iss" + R."Alc" - R."Car" - R."Cls" - R."W", 2) AS DECIMAL(19,2)) AS "勾稽差额"
           FROM :r R LEFT JOIN "OITM" M ON M."ItemCode" = R."KMat"
          ORDER BY CASE R."KMat" WHEN '#SUBFEE' THEN 1 WHEN '#ALLOC' THEN 2 ELSE 0 END, R."KMat";
     ELSEIF :STYPE = '3' THEN
         SELECT R."KCat" AS "核算类别", "MTC_CA_F_RPT_OTNAME"(R."KOT") AS "订单单据", R."OrderNum" AS "订单号 Num", R."KOE" AS "订单 Entry", "MTC_CA_F_RPT_WTNAME"(R."KWt") AS "订单类型",
                R."KProd" AS "产品", M."ItemName" AS "产品名称", R."CardCode" AS "委外供应商", R."StatusAtEnd" AS "期末状态", R."ClosedInFc" AS "按关单处理",
                CAST(R."PlannedQty" AS DECIMAL(19,6)) AS "计划数", CAST(R."CumQ" AS DECIMAL(19,6)) AS "累计完工",
-               CAST(R."CumQ" * 100 / NULLIF(R."PlannedQty", 0) AS DECIMAL(19,2)) AS "完工率 %",
-               CAST(R."BMat" AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(R."BLab" AS DECIMAL(19,2)) AS "期初在产品·人工",
-               CAST(R."BMfg" AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(R."BSub" AS DECIMAL(19,2)) AS "期初在产品·委外", CAST(R."B" AS DECIMAL(19,2)) AS "期初在产品·合计",
-               CAST(R."Iss" AS DECIMAL(19,2)) AS "本期·领料", CAST(R."Alc" AS DECIMAL(19,2)) AS "本期·本级分摊",
-               CAST(R."Car" AS DECIMAL(19,2)) AS "本期·完工转出", CAST(R."Cls" AS DECIMAL(19,2)) AS "本期·关单差异",
-               CAST(R."WMat" AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(R."WLab" AS DECIMAL(19,2)) AS "期末在产品·人工",
-               CAST(R."WMfg" AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(R."WSub" AS DECIMAL(19,2)) AS "期末在产品·委外", CAST(R."W" AS DECIMAL(19,2)) AS "期末在产品·合计",
-               CAST(R."B" + R."Iss" + R."Alc" - R."Car" - R."Cls" - R."W" AS DECIMAL(19,2)) AS "勾稽差额"
+               CAST(ROUND(R."CumQ" * 100 / NULLIF(R."PlannedQty", 0), 2) AS DECIMAL(19,2)) AS "完工率 %",
+               CAST(ROUND(R."BMat", 2) AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(ROUND(R."BLab", 2) AS DECIMAL(19,2)) AS "期初在产品·人工",
+               CAST(ROUND(R."BMfg", 2) AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(ROUND(R."BSub", 2) AS DECIMAL(19,2)) AS "期初在产品·委外", CAST(ROUND(R."B", 2) AS DECIMAL(19,2)) AS "期初在产品·合计",
+               CAST(ROUND(R."Iss", 2) AS DECIMAL(19,2)) AS "本期·领料", CAST(ROUND(R."Alc", 2) AS DECIMAL(19,2)) AS "本期·本级分摊",
+               CAST(ROUND(R."Car", 2) AS DECIMAL(19,2)) AS "本期·完工转出", CAST(ROUND(R."Cls", 2) AS DECIMAL(19,2)) AS "本期·关单差异",
+               CAST(ROUND(R."WMat", 2) AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(ROUND(R."WLab", 2) AS DECIMAL(19,2)) AS "期末在产品·人工",
+               CAST(ROUND(R."WMfg", 2) AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(ROUND(R."WSub", 2) AS DECIMAL(19,2)) AS "期末在产品·委外", CAST(ROUND(R."W", 2) AS DECIMAL(19,2)) AS "期末在产品·合计",
+               CAST(ROUND(R."B" + R."Iss" + R."Alc" - R."Car" - R."Cls" - R."W", 2) AS DECIMAL(19,2)) AS "勾稽差额"
           FROM :r R LEFT JOIN "OITM" M ON M."ItemCode" = R."KProd"
          ORDER BY R."KCat", R."KOT", R."KOE";
     ELSE
         SELECT R."KCat" AS "核算类别", "MTC_CA_F_RPT_WTNAME"(R."KWt") AS "订单类型", R."Cnt" AS "订单数",
-               CAST(R."BMat" AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(R."BLab" AS DECIMAL(19,2)) AS "期初在产品·人工",
-               CAST(R."BMfg" AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(R."BSub" AS DECIMAL(19,2)) AS "期初在产品·委外", CAST(R."B" AS DECIMAL(19,2)) AS "期初在产品·合计",
-               CAST(R."Iss" AS DECIMAL(19,2)) AS "本期·领料", CAST(R."Alc" AS DECIMAL(19,2)) AS "本期·本级分摊",
-               CAST(R."Car" AS DECIMAL(19,2)) AS "本期·完工转出", CAST(R."Cls" AS DECIMAL(19,2)) AS "本期·关单差异",
-               CAST(R."WMat" AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(R."WLab" AS DECIMAL(19,2)) AS "期末在产品·人工",
-               CAST(R."WMfg" AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(R."WSub" AS DECIMAL(19,2)) AS "期末在产品·委外", CAST(R."W" AS DECIMAL(19,2)) AS "期末在产品·合计",
-               CAST(R."B" + R."Iss" + R."Alc" - R."Car" - R."Cls" - R."W" AS DECIMAL(19,2)) AS "勾稽差额"
+               CAST(ROUND(R."BMat", 2) AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(ROUND(R."BLab", 2) AS DECIMAL(19,2)) AS "期初在产品·人工",
+               CAST(ROUND(R."BMfg", 2) AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(ROUND(R."BSub", 2) AS DECIMAL(19,2)) AS "期初在产品·委外", CAST(ROUND(R."B", 2) AS DECIMAL(19,2)) AS "期初在产品·合计",
+               CAST(ROUND(R."Iss", 2) AS DECIMAL(19,2)) AS "本期·领料", CAST(ROUND(R."Alc", 2) AS DECIMAL(19,2)) AS "本期·本级分摊",
+               CAST(ROUND(R."Car", 2) AS DECIMAL(19,2)) AS "本期·完工转出", CAST(ROUND(R."Cls", 2) AS DECIMAL(19,2)) AS "本期·关单差异",
+               CAST(ROUND(R."WMat", 2) AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(ROUND(R."WLab", 2) AS DECIMAL(19,2)) AS "期末在产品·人工",
+               CAST(ROUND(R."WMfg", 2) AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(ROUND(R."WSub", 2) AS DECIMAL(19,2)) AS "期末在产品·委外", CAST(ROUND(R."W", 2) AS DECIMAL(19,2)) AS "期末在产品·合计",
+               CAST(ROUND(R."B" + R."Iss" + R."Alc" - R."Car" - R."Cls" - R."W", 2) AS DECIMAL(19,2)) AS "勾稽差额"
           FROM :r R
          ORDER BY R."KCat", R."KWt";
     END IF;
@@ -2051,20 +2167,20 @@ BEGIN
            D."ItemCode" AS "产品", D."ItemName" AS "产品名称", D."Grp" AS "物料组", D."CardCode" AS "委外供应商", D."PostDate" AS "订单日期",
            D."StatusAtEnd" AS "期末状态", D."ClosedInFc" AS "按关单处理",
            CAST(D."PlannedQty" AS DECIMAL(19,6)) AS "计划数", CAST(D."CumQ" AS DECIMAL(19,6)) AS "累计完工",
-           CAST(D."CumQ" * 100 / NULLIF(D."PlannedQty", 0) AS DECIMAL(19,2)) AS "完工率 %",
+           CAST(ROUND(D."CumQ" * 100 / NULLIF(D."PlannedQty", 0), 2) AS DECIMAL(19,2)) AS "完工率 %",
            D."Mat" AS "材料", CASE WHEN D."Mat" = '#SUBFEE' THEN '委外加工费' ELSE I."ItemName" END AS "材料名称",
            CAST(D."PQ" AS DECIMAL(19,6)) AS "用量·计划用量",
            CAST(CASE WHEN IFNULL(D."PlannedQty", 0) > 0 AND D."PQ" IS NOT NULL THEN D."CumQ" * D."PQ" / D."PlannedQty" END AS DECIMAL(19,6)) AS "用量·按完工折算",
            CAST(D."AQ" AS DECIMAL(19,6)) AS "用量·累计领料",
-           CAST(D."AA" AS DECIMAL(19,2)) AS "累计·领料金额", CAST(D."AC" AS DECIMAL(19,2)) AS "累计·完工转出", CAST(D."Ratio" AS DECIMAL(19,6)) AS "本期结转比例",
-           CAST(D."B" AS DECIMAL(19,2)) AS "期初在产品",
-           CAST(D."IssQty" AS DECIMAL(19,6)) AS "本期领料·数量", CAST(D."Iss" AS DECIMAL(19,2)) AS "本期领料·金额",
-           CAST(D."Car" AS DECIMAL(19,2)) AS "本期完工转出", CAST(D."Cls" AS DECIMAL(19,2)) AS "本期关单差异",
-           CAST(D."WipMat" AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(D."WipLab" AS DECIMAL(19,2)) AS "期末在产品·人工",
-           CAST(D."WipMfg" AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(D."WipSub" AS DECIMAL(19,2)) AS "期末在产品·委外",
-           CAST(D."W" AS DECIMAL(19,2)) AS "期末在产品·合计",
+           CAST(ROUND(D."AA", 2) AS DECIMAL(19,2)) AS "累计·领料金额", CAST(ROUND(D."AC", 2) AS DECIMAL(19,2)) AS "累计·完工转出", CAST(D."Ratio" AS DECIMAL(19,6)) AS "本期结转比例",
+           CAST(ROUND(D."B", 2) AS DECIMAL(19,2)) AS "期初在产品",
+           CAST(D."IssQty" AS DECIMAL(19,6)) AS "本期领料·数量", CAST(ROUND(D."Iss", 2) AS DECIMAL(19,2)) AS "本期领料·金额",
+           CAST(ROUND(D."Car", 2) AS DECIMAL(19,2)) AS "本期完工转出", CAST(ROUND(D."Cls", 2) AS DECIMAL(19,2)) AS "本期关单差异",
+           CAST(ROUND(D."WipMat", 2) AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(ROUND(D."WipLab", 2) AS DECIMAL(19,2)) AS "期末在产品·人工",
+           CAST(ROUND(D."WipMfg", 2) AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(ROUND(D."WipSub", 2) AS DECIMAL(19,2)) AS "期末在产品·委外",
+           CAST(ROUND(D."W", 2) AS DECIMAL(19,2)) AS "期末在产品·合计",
            CAST(CASE WHEN D."Mat" <> '#SUBFEE' THEN D."AQ" * D."W" / NULLIF(D."AA", 0) END AS DECIMAL(19,6)) AS "期末在产品·折算数量",
-           CAST(D."B" + D."Iss" - D."Car" - D."Cls" - D."W" AS DECIMAL(19,2)) AS "勾稽差额"
+           CAST(ROUND(D."B" + D."Iss" - D."Car" - D."Cls" - D."W", 2) AS DECIMAL(19,2)) AS "勾稽差额"
       FROM :d D
       LEFT JOIN "OITM" I ON I."ItemCode" = D."Mat"
      WHERE CASE WHEN IFNULL(:Scope, '') = '' THEN CASE WHEN ABS(D."W") >= 0.005 THEN 1 ELSE 0 END
@@ -2350,7 +2466,9 @@ BEGIN
                  CASE WHEN :bs = '1' THEN O."CostSub" ELSE IFNULL(F."CarSub", 0) END AS "CostSub"
             FROM :runs U
             JOIN "MTC_CA_R_ORDER" O ON O."RunId" = U."RunId"
-            LEFT JOIN "MTC_CA_R_ORDER_MAT" F ON F."RunId" = O."RunId" AND F."OrderType" = O."OrderType" AND F."OrderEntry" = O."OrderEntry" AND F."ItemCode" = '#SUBFEE'
+            LEFT JOIN (SELECT "RunId", "OrderType", "OrderEntry", SUM("CarSub") AS "CarSub" FROM "MTC_CA_R_ORDER_MAT"   -- 本级委外 = 加工费 + 历史期 WW03 对齐调整（22_legacy_load.sql）
+                         WHERE "ItemCode" IN ('#SUBFEE', '#WW03ADJ') AND "RunId" IN (SELECT "RunId" FROM :runs) GROUP BY "RunId", "OrderType", "OrderEntry") F
+                   ON F."RunId" = O."RunId" AND F."OrderType" = O."OrderType" AND F."OrderEntry" = O."OrderEntry"
             LEFT JOIN "OITM" M ON M."ItemCode" = O."ItemCode"
             LEFT JOIN "OITB" G ON G."ItmsGrpCod" = M."ItmsGrpCod"
            WHERE (O."RecvQty" <> 0 OR O."CostAmt" <> 0)
@@ -2360,7 +2478,7 @@ BEGIN
     IF :STYPE = '1' THEN
         SELECT "Grp" AS "物料组", MAX("GrpName") AS "物料组名称", "ItemCode" AS "产品", MAX("ItemName") AS "名称",
                COUNT(DISTINCT "FcCode") AS "有完工月数", MIN("FcCode") AS "最早账期", MAX("FcCode") AS "最晚账期",
-               CAST(SUM("RecvQty") AS DECIMAL(19,6)) AS "完工数量", CAST(SUM("CostAmt") AS DECIMAL(19,2)) AS "完工成本",
+               CAST(SUM("RecvQty") AS DECIMAL(19,6)) AS "完工数量", CAST(ROUND(SUM("CostAmt"), 2) AS DECIMAL(19,2)) AS "完工成本",
                CAST(SUM("CostAmt") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·合计",
                CAST(SUM("CostMat") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·材料", CAST(SUM("CostLab") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·人工",
                CAST(SUM("CostMfg") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·制造", CAST(SUM("CostSub") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·委外"
@@ -2372,11 +2490,11 @@ BEGIN
                    SUM("RecvQty") AS "Qty", SUM("CostMat") AS "Mat", SUM("CostLab") AS "Lab", SUM("CostMfg") AS "Mfg", SUM("CostSub") AS "Sub", SUM("CostAmt") AS "Amt"
               FROM :ord GROUP BY "FcCode", "Grp", "ItemCode";
         SELECT "FcCode" AS "账期", "Grp" AS "物料组", "GrpName" AS "物料组名称", "ItemCode" AS "产品", "ItemName" AS "名称",
-               CAST("Qty" AS DECIMAL(19,6)) AS "完工数量", CAST("Amt" AS DECIMAL(19,2)) AS "完工成本",
+               CAST("Qty" AS DECIMAL(19,6)) AS "完工数量", CAST(ROUND("Amt", 2) AS DECIMAL(19,2)) AS "完工成本",
                CAST("UC" AS DECIMAL(19,6)) AS "单位成本·合计",
                CAST("Mat" / NULLIF("Qty", 0) AS DECIMAL(19,6)) AS "单位成本·材料", CAST("Lab" / NULLIF("Qty", 0) AS DECIMAL(19,6)) AS "单位成本·人工",
                CAST("Mfg" / NULLIF("Qty", 0) AS DECIMAL(19,6)) AS "单位成本·制造", CAST("Sub" / NULLIF("Qty", 0) AS DECIMAL(19,6)) AS "单位成本·委外",
-               CAST(("UC" - "PrevUC") * 100 / NULLIF(ABS("PrevUC"), 0) AS DECIMAL(19,2)) AS "单位成本环比 %"
+               CAST(ROUND(("UC" - "PrevUC") * 100 / NULLIF(ABS("PrevUC"), 0), 2) AS DECIMAL(19,2)) AS "单位成本环比 %"
           FROM (SELECT A.*, A."Amt" / NULLIF(A."Qty", 0) AS "UC",
                        LAG(A."Amt" / NULLIF(A."Qty", 0)) OVER (PARTITION BY A."ItemCode" ORDER BY A."FcCode") AS "PrevUC"
                   FROM :m A)
@@ -2442,9 +2560,9 @@ BEGIN
                COALESCE(H13."DocNum", H14."DocNum", H15."DocNum", H16."DocNum") AS "单号 Num", F."DocEntry" AS "单号 Entry", F."LineNum" AS "行号", F."DocDate" AS "日期",
                F."CardCode" AS "客户", F."CardName" AS "客户名称", F."CustType" AS "客户类型", F."SalType" AS "销售订单类型", F."IsSample" AS "样品",
                F."ItemCode" AS "物料", F."ItemName" AS "物料名称", F."Qty" AS "数量",
-               CAST(F."Rev" / NULLIF(F."Qty", 0) AS DECIMAL(19,6)) AS "销售单价", CAST(F."Rev" AS DECIMAL(19,2)) AS "收入",   -- 单价 = 金额 ÷ 数量（用户 2026-11-06），纯金额行没有数量时留空
-               CAST(CASE WHEN F."NoCost" = 1 THEN NULL ELSE F."Cost" / NULLIF(F."Qty", 0) END AS DECIMAL(19,6)) AS "成本单价", CAST(F."Cost" AS DECIMAL(19,2)) AS "成本",   -- 缺成本单价的行留空，不显示 0
-               CAST(F."Rev" - F."Cost" AS DECIMAL(19,2)) AS "毛利", F."SrcKey" AS "来源行",
+               CAST(F."Rev" / NULLIF(F."Qty", 0) AS DECIMAL(19,6)) AS "销售单价", CAST(ROUND(F."Rev", 2) AS DECIMAL(19,2)) AS "收入",   -- 单价 = 金额 ÷ 数量（用户 2026-11-06），纯金额行没有数量时留空
+               CAST(CASE WHEN F."NoCost" = 1 THEN NULL ELSE F."Cost" / NULLIF(F."Qty", 0) END AS DECIMAL(19,6)) AS "成本单价", CAST(ROUND(F."Cost", 2) AS DECIMAL(19,2)) AS "成本",   -- 缺成本单价的行留空，不显示 0
+               CAST(ROUND(F."Rev" - F."Cost", 2) AS DECIMAL(19,2)) AS "毛利", F."SrcKey" AS "来源行",
                CASE WHEN F."NoCost" = 1 THEN '缺成本单价' WHEN F."NoPrice" = 1 THEN '交货行金额为 0' WHEN F."Late" = 1 THEN '结账后补单' END AS "说明"
           FROM :f F
           LEFT JOIN "OINV" H13 ON F."ObjType" = '13' AND H13."DocEntry" = F."DocEntry"
@@ -2456,10 +2574,10 @@ BEGIN
         -- 分组键先在子查询里算好（HANA 不认 SELECT / GROUP BY 中带参数的 CASE 是同一表达式）
         SELECT F."KFc" AS "账期", F."KGrp" AS "物料组", MAX(F."KGrpName") AS "物料组名称", F."KIt" AS "物料", MAX(F."KName") AS "物料名称",
                CAST(SUM(F."QtyInv") AS DECIMAL(19,6)) AS "数量·已开票", CAST(SUM(F."QtyAcc") AS DECIMAL(19,6)) AS "数量·暂估", CAST(SUM(F."QtyInv" + F."QtyAcc") AS DECIMAL(19,6)) AS "数量·合计",
-               CAST(SUM(F."RevInv") AS DECIMAL(19,2)) AS "收入·已开票", CAST(SUM(F."RevAcc") AS DECIMAL(19,2)) AS "收入·暂估", CAST(SUM(F."Rev") AS DECIMAL(19,2)) AS "收入·合计",
-               CAST(SUM(F."CostInv") AS DECIMAL(19,2)) AS "成本·已开票", CAST(SUM(F."CostAcc") AS DECIMAL(19,2)) AS "成本·暂估", CAST(SUM(F."Cost") AS DECIMAL(19,2)) AS "成本·合计",
-               CAST(SUM(F."Rev") - SUM(F."Cost") AS DECIMAL(19,2)) AS "毛利",
-               CAST((SUM(F."Rev") - SUM(F."Cost")) * 100 / NULLIF(SUM(F."Rev"), 0) AS DECIMAL(19,2)) AS "毛利率 %",
+               CAST(ROUND(SUM(F."RevInv"), 2) AS DECIMAL(19,2)) AS "收入·已开票", CAST(ROUND(SUM(F."RevAcc"), 2) AS DECIMAL(19,2)) AS "收入·暂估", CAST(ROUND(SUM(F."Rev"), 2) AS DECIMAL(19,2)) AS "收入·合计",
+               CAST(ROUND(SUM(F."CostInv"), 2) AS DECIMAL(19,2)) AS "成本·已开票", CAST(ROUND(SUM(F."CostAcc"), 2) AS DECIMAL(19,2)) AS "成本·暂估", CAST(ROUND(SUM(F."Cost"), 2) AS DECIMAL(19,2)) AS "成本·合计",
+               CAST(ROUND(SUM(F."Rev") - SUM(F."Cost"), 2) AS DECIMAL(19,2)) AS "毛利",
+               CAST(ROUND((SUM(F."Rev") - SUM(F."Cost")) * 100 / NULLIF(SUM(F."Rev"), 0), 2) AS DECIMAL(19,2)) AS "毛利率 %",
                CAST(SUM(F."Rev") / NULLIF(SUM(F."QtyInv" + F."QtyAcc"), 0) AS DECIMAL(19,6)) AS "单位售价",
                CAST(SUM(F."Cost") / NULLIF(SUM(F."QtyInv" + F."QtyAcc"), 0) AS DECIMAL(19,6)) AS "单位成本",
                SUM(F."NoCost") AS "缺成本单价行数", SUM(F."NoPrice") AS "缺销售单价行数", SUM(F."Late") AS "结账后补单行数"

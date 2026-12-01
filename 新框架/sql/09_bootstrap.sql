@@ -22,7 +22,7 @@ SELECT "FcCode", '在产品>累计领料', "OrderType", "OrderEntry", "ItemCode"
 -- 料工费比例（承接 MTC_CA_P_BOOTSTRAP 和历史回填 MTC_CA_P_LEGACY_LOAD 共用；2026-11-02 从 P_BOOTSTRAP 原样抽出，口径不变）
 -- 一行 = 一个产品截至 FcCode 的料工费比例（四项合计 1），没有完工记录的物料不在结果里（调用方按 100% 材料处理）
 -- 料工费比例（用户 2026-10-18）：每个产品取旧 0321_OWOR_SUM 截至 FcCode、最近一个有完工（IgnQty > 0）的账期，
--- 本期完工成本 1Material / 2ManExp（制造）/ 3LabAmount（人工）/ 4WWExp（委外）。不用返工单（REWORK_WORTYPES，默认 30，领料和产出是同一物料）；
+-- 本期完工成本 1Material / 3LabAmount（制造，CostCode 30）/ 2ManExp（人工，CostCode 40）/ 4WWExp（委外）；旧字段名与内容相反（用户 2026-11-23 指出，原来取反了）。不用返工单（REWORK_WORTYPES，默认 30，领料和产出是同一物料）；
 -- 四项有负数或合计 ≤ 0 的账期跳过，往前找。
 -- 旧框架把领用的半成品成本整个记在 1Material，新框架四项随物料逐级传递，所以 1Material 再按订单累计领料的金额构成
 -- 拆到各领用材料，按材料自己的比例（下层先算）展开；采购件、没有完工记录或还没算出比例的材料按 100% 材料。
@@ -35,8 +35,8 @@ BEGIN
     DECLARE rwWt NVARCHAR(200);
     rwWt := IFNULL("MTC_CA_F_PARAM"('REWORK_WORTYPES', :FcCode), ',30,');   -- 返工单的订单类型（参数，2026-10-27）
     cand = SELECT "ItemCode", "FcCode" AS "RatioFc", MAX("iLevel") AS "Lv",
-                  SUM(IFNULL("1Material", 0)) AS "M", SUM(IFNULL("2ManExp", 0)) AS "F",
-                  SUM(IFNULL("3LabAmount", 0)) AS "L", SUM(IFNULL("4WWExp", 0)) AS "S"
+                  SUM(IFNULL("1Material", 0)) AS "M", SUM(IFNULL("3LabAmount", 0)) AS "F",
+                  SUM(IFNULL("2ManExp", 0)) AS "L", SUM(IFNULL("4WWExp", 0)) AS "S"
              FROM "MTC_COST_0321_OWOR_SUM"
             WHERE "FcCode" <= :FcCode AND LOCATE(:rwWt, ',' || IFNULL("WorType", '') || ',') = 0 AND IFNULL("IgnQty", 0) > 0 AND "ItemCode" IS NOT NULL
             GROUP BY "ItemCode", "FcCode"
@@ -129,6 +129,10 @@ BEGIN
     DELETE FROM "MTC_CA_BOOT_ORDER" WHERE "FcCode" = :FcCode;
     DELETE FROM "MTC_CA_BOOT_ORDER_MAT" WHERE "FcCode" = :FcCode;
     DELETE FROM "MTC_CA_BOOT_RATIO" WHERE "FcCode" = :FcCode;
+    -- 制造 / 人工已按改正后的口径算（3LabAmount = 制造、2ManExp = 人工，2026-11-23），登记后 MTC_CA_P_BOOT_FIX_MFGLAB 不会再对调
+    DELETE FROM "MTC_CA_BOOT_FIX" WHERE "FcCode" = :FcCode;
+    INSERT INTO "MTC_CA_BOOT_FIX" ("FcCode", "FixCode", "UserCode", "FixTime", "Msg")
+    VALUES (:FcCode, 'MFGLAB', CURRENT_USER, CURRENT_TIMESTAMP, '期初承接按改正后的制造 / 人工口径完成');
 
     -- 物料期末：先全部记材料，下面有料工费比例的再拆分
     -- 0301 每个物料按 MTC_COST_0101_COSTTYPE 每个成本类型一行，0302 回写期末数量时不分成本类型，各行数量相同；
@@ -220,4 +224,126 @@ BEGIN
            || :nRatio || ' 个物料），订单 ' || :nOrd || ' 张，订单 × 材料 ' || :nMat || ' 行；'
            || CASE WHEN :nDiff = 0 THEN '各项核对一致' ELSE :nDiff || ' 项需要核对，见 MTC_CA_V_BOOT_CHECK' END AS "Msg"
       FROM DUMMY;
+END
+@@
+-- =====================================================================
+-- 承接数据制造 / 人工对调（用户 2026-11-23）：MTC_CA_P_LEGACY_RATIO 原来把旧 2ManExp（人工）当制造、3LabAmount（制造）当人工，
+-- 已执行的承接里 BOOT_RATIO 的 RMfg / RLab、BOOT_ITEM 的 MfgAmt / LabAmt 是对调的。比例算法里制造、人工完全对称，
+-- 对调两列 = 用改正后的代码重新承接，而且不重读旧表和 B1，数量、金额、材料、委外都不变。
+-- 起始账期已生成凭单时也允许（不过 MTC_CA_P_PERIOD_GUARD）：已结账那期的期初在取快照时已复制，改承接表不影响它的结果；
+-- 之后用 MTC_CA_P_OPEN_MIX_SET 修正下一期期初。BOOT_FIX 有 MFGLAB 时拒绝（已对调过，或承接是用改正后的代码做的）。
+-- CALL "MTC_CA_P_BOOT_FIX_MFGLAB"('2026-09', 'manager');
+-- =====================================================================
+CREATE OR REPLACE PROCEDURE "MTC_CA_P_BOOT_FIX_MFGLAB" (IN FcCode NVARCHAR(10), IN UserCode NVARCHAR(50))
+LANGUAGE SQLSCRIPT AS
+BEGIN
+    DECLARE n BIGINT; DECLARE nR BIGINT; DECLARE nI BIGINT;
+    SELECT COUNT(*) INTO n FROM "MTC_CA_BOOT_FIX" WHERE "FcCode" = IFNULL(:FcCode, '') AND "FixCode" = 'MFGLAB';
+    IF :n > 0 THEN
+        SELECT -1 AS "Code", IFNULL(:FcCode, '') || ' 的承接数据制造 / 人工已是正确口径（已对调过，或承接是用改正后的代码做的），不再对调' AS "Msg" FROM DUMMY;
+        RETURN;
+    END IF;
+    SELECT COUNT(*) INTO n FROM "MTC_CA_BOOT_RATIO" WHERE "FcCode" = IFNULL(:FcCode, '');
+    IF :n = 0 THEN
+        SELECT -1 AS "Code", IFNULL(:FcCode, '') || ' 没有期初承接比例（MTC_CA_BOOT_RATIO），不用对调' AS "Msg" FROM DUMMY;
+        RETURN;
+    END IF;
+    -- SET 右边取更新前的值，两列互换
+    UPDATE "MTC_CA_BOOT_RATIO" SET "RMfg" = "RLab", "RLab" = "RMfg" WHERE "FcCode" = :FcCode;
+    nR := ::ROWCOUNT;
+    UPDATE "MTC_CA_BOOT_ITEM" SET "MfgAmt" = "LabAmt", "LabAmt" = "MfgAmt" WHERE "FcCode" = :FcCode AND ("MfgAmt" <> 0 OR "LabAmt" <> 0);
+    nI := ::ROWCOUNT;
+    INSERT INTO "MTC_CA_BOOT_FIX" ("FcCode", "FixCode", "UserCode", "FixTime", "Msg")
+    VALUES (:FcCode, 'MFGLAB', :UserCode, CURRENT_TIMESTAMP, '制造 / 人工对调：比例 ' || :nR || ' 行，物料期初 ' || :nI || ' 行');
+    SELECT 0 AS "Code",
+           :FcCode || ' 承接数据制造 / 人工已对调：比例 ' || :nR || ' 个物料，物料期初 ' || :nI || ' 个（数量、金额不变）。'
+           || '已结账的账期不受影响；对它做一次模拟运行，再用 MTC_CA_P_OPEN_MIX_SET 修正下一期期初' AS "Msg"
+      FROM DUMMY;
+END
+@@
+-- =====================================================================
+-- 期初构成修正（用户 2026-11-23）：上期已结账、不能重算，但它的期末四项构成有误（如承接制造 / 人工对调）时，
+-- 对上期做一次模拟运行（场景不设假设即可），本过程把模拟的期末构成复制到 MTC_CA_OPEN_MIX_ITEM / _OM；
+-- 本期取期初（P20_OPEN）时数量、金额仍取上期正式结果，四项按模拟结果的比例重新拆分。本期重新计算后生效。
+-- SrcRunId 传 NULL = 取消。本期已生成凭单时拒绝。数量或金额与上期正式结果不一致的物料数在返回信息里报出（构成照样按比例取）。
+-- CALL "MTC_CA_P_OPEN_MIX_SET"('2026-11', <10 月模拟运行号>, '承接制造 / 人工对调修正', 'manager');
+-- =====================================================================
+CREATE OR REPLACE PROCEDURE "MTC_CA_P_OPEN_MIX_SET" (IN FcCode NVARCHAR(10), IN SrcRunId BIGINT, IN Reason NVARCHAR(500), IN UserCode NVARCHAR(50))
+LANGUAGE SQLSCRIPT AS
+BEGIN
+    DECLARE prev NVARCHAR(10); DECLARE st NVARCHAR(10); DECLARE prevRun BIGINT;
+    DECLARE sFc NVARCHAR(10); DECLARE sRt NVARCHAR(1); DECLARE sSt NVARCHAR(10);
+    DECLARE nI BIGINT; DECLARE nO BIGINT; DECLARE nDiff BIGINT; DECLARE n BIGINT;
+    DECLARE msg NVARCHAR(1000);
+    SELECT COUNT(*) INTO n FROM "OFPR" WHERE "Code" = IFNULL(:FcCode, '');
+    IF :n = 0 THEN
+        SELECT -1 AS "Code", '账期不存在：' || IFNULL(:FcCode, '') AS "Msg" FROM DUMMY;
+        RETURN;
+    END IF;
+    SELECT MAX("Status") INTO st FROM "MTC_CA_PERIOD" WHERE "FcCode" = :FcCode;
+    IF IFNULL(:st, '') = 'POSTED' THEN
+        SELECT -1 AS "Code", :FcCode || ' 已生成凭单，不能再改期初' AS "Msg" FROM DUMMY;
+        RETURN;
+    END IF;
+    IF :SrcRunId IS NULL THEN
+        DELETE FROM "MTC_CA_OPEN_MIX" WHERE "FcCode" = :FcCode;
+        DELETE FROM "MTC_CA_OPEN_MIX_ITEM" WHERE "FcCode" = :FcCode;
+        DELETE FROM "MTC_CA_OPEN_MIX_OM" WHERE "FcCode" = :FcCode;
+        SELECT 0 AS "Code", :FcCode || ' 已取消期初构成修正，重新计算后期初按上期正式结果' AS "Msg" FROM DUMMY;
+        RETURN;
+    END IF;
+    SELECT MAX("Code") INTO prev FROM "OFPR" WHERE "Code" < :FcCode;
+    SELECT MAX("FcCode"), MAX("RunType"), MAX("Status") INTO sFc, sRt, sSt FROM "MTC_CA_RUN" WHERE "RunId" = :SrcRunId;
+    IF IFNULL(:sFc, '') <> IFNULL(:prev, '') OR IFNULL(:sRt, '') <> 'S' OR IFNULL(:sSt, '') <> 'OK' THEN
+        SELECT -1 AS "Code", '运行 #' || :SrcRunId || ' 不是上期 ' || IFNULL(:prev, '（无）') || ' 成功的模拟运行（账期 ' || IFNULL(:sFc, '?')
+                             || '，类型 ' || IFNULL(:sRt, '?') || '，状态 ' || IFNULL(:sSt, '?') || '）' AS "Msg" FROM DUMMY;
+        RETURN;
+    END IF;
+    -- 上期取期初的正式运行，规则同 P20_OPEN
+    SELECT MAX("PostRunId") INTO prevRun FROM "MTC_CA_PERIOD" WHERE "FcCode" = :prev AND "Status" = 'POSTED';
+    IF :prevRun IS NULL THEN
+        SELECT MAX("RunId") INTO prevRun FROM "MTC_CA_RUN" WHERE "FcCode" = :prev AND "RunType" = 'F' AND "Scenario" = '' AND "Status" = 'OK';
+    END IF;
+    IF :prevRun IS NULL THEN
+        SELECT -1 AS "Code", '上期 ' || :prev || ' 没有成功的正式运行，期初本来就取不到' AS "Msg" FROM DUMMY;
+        RETURN;
+    END IF;
+    SELECT COUNT(*) INTO n FROM "MTC_CA_R_ITEM" WHERE "RunId" = :SrcRunId;
+    IF :n = 0 THEN
+        SELECT -1 AS "Code", '模拟运行 #' || :SrcRunId || ' 的结果明细已被清理（同场景以后又成功模拟过），请重新模拟' AS "Msg" FROM DUMMY;
+        RETURN;
+    END IF;
+
+    DELETE FROM "MTC_CA_OPEN_MIX" WHERE "FcCode" = :FcCode;
+    DELETE FROM "MTC_CA_OPEN_MIX_ITEM" WHERE "FcCode" = :FcCode;
+    DELETE FROM "MTC_CA_OPEN_MIX_OM" WHERE "FcCode" = :FcCode;
+    INSERT INTO "MTC_CA_OPEN_MIX_ITEM" ("FcCode", "ItemCode", "Qty", "Mat", "Mfg", "Lab", "Sub")
+    SELECT :FcCode, "ItemCode", "EndQty", "EndMat", "EndMfg", "EndLab", "EndSub"
+      FROM "MTC_CA_R_ITEM"
+     WHERE "RunId" = :SrcRunId AND ("EndQty" <> 0 OR "EndMat" <> 0 OR "EndMfg" <> 0 OR "EndLab" <> 0 OR "EndSub" <> 0);
+    nI := ::ROWCOUNT;
+    -- 订单 × 材料：口径同 P20_OPEN（累计领料 = 期初累计 + 本期领料；累计结转 = 期初累计 + 结转 + 关单差异；本期关单的不带入）
+    INSERT INTO "MTC_CA_OPEN_MIX_OM" ("FcCode", "OrderType", "OrderEntry", "ItemCode",
+                                      "IssMat", "IssMfg", "IssLab", "IssSub", "CarMat", "CarMfg", "CarLab", "CarSub")
+    SELECT :FcCode, M."OrderType", M."OrderEntry", M."ItemCode",
+           M."OpenIssMat" + M."IssMat", M."OpenIssMfg" + M."IssMfg", M."OpenIssLab" + M."IssLab", M."OpenIssSub" + M."IssSub",
+           M."OpenCarMat" + M."CarMat" + M."ClsMat", M."OpenCarMfg" + M."CarMfg" + M."ClsMfg",
+           M."OpenCarLab" + M."CarLab" + M."ClsLab", M."OpenCarSub" + M."CarSub" + M."ClsSub"
+      FROM "MTC_CA_R_ORDER_MAT" M
+      JOIN "MTC_CA_R_ORDER" O ON O."RunId" = M."RunId" AND O."OrderType" = M."OrderType" AND O."OrderEntry" = M."OrderEntry"
+     WHERE M."RunId" = :SrcRunId AND O."ClosedInFc" = 'N';
+    nO := ::ROWCOUNT;
+    -- 模拟与正式的数量、金额应一致（只是构成不同）；不一致说明上期结账后 B1 单据有变动，构成仍按比例取，报出个数供核对
+    SELECT COUNT(*) INTO nDiff
+      FROM (SELECT "ItemCode", "EndQty" AS "Q", "EndAmount" AS "A" FROM "MTC_CA_R_ITEM" WHERE "RunId" = :prevRun AND ("EndQty" <> 0 OR "EndAmount" <> 0)) F
+      FULL JOIN (SELECT "ItemCode", "Qty" AS "Q", "Mat" + "Mfg" + "Lab" + "Sub" AS "A" FROM "MTC_CA_OPEN_MIX_ITEM" WHERE "FcCode" = :FcCode) S
+        ON S."ItemCode" = F."ItemCode"
+     WHERE ABS(IFNULL(F."Q", 0) - IFNULL(S."Q", 0)) > 0.000001 OR ABS(IFNULL(F."A", 0) - IFNULL(S."A", 0)) > 0.05;
+    msg := :FcCode || ' 期初构成改取上期模拟运行 #' || :SrcRunId || '：物料 ' || :nI || ' 个，订单 × 材料 ' || :nO || ' 行；'
+           || CASE WHEN :nDiff = 0 THEN '数量、金额与上期正式运行 #' || :prevRun || ' 一致'
+                   ELSE :nDiff || ' 个物料的数量或金额与上期正式运行 #' || :prevRun || ' 不一致（上期结账后单据有变动？），构成仍按比例取' END
+           || '。重新计算 ' || :FcCode || ' 后生效';
+    INSERT INTO "MTC_CA_OPEN_MIX" ("FcCode", "SrcRunId", "PrevRunId", "Reason", "UserCode", "SetTime", "Msg")
+    VALUES (:FcCode, :SrcRunId, :prevRun, :Reason, :UserCode, CURRENT_TIMESTAMP, :msg);
+    SELECT 0 AS "Code", :msg AS "Msg" FROM DUMMY;
 END

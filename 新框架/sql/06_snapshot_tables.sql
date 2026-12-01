@@ -362,3 +362,56 @@ CREATE COLUMN TABLE "MTC_CA_BOOT_RATIO" (
 )
 @@
 COMMENT ON TABLE "MTC_CA_BOOT_RATIO" IS '期初承接：物料料工费比例（旧 0321_OWOR_SUM 最近有完工账期的完工成本四项，材料按领料逐级展开；用户 2026-10-18），拆分 BOOT_ITEM 期末和订单领料'
+@@
+-- 期初构成修正（用户 2026-11-23）：承接比例的制造 / 人工取反（旧 3LabAmount = 制造、2ManExp = 人工），起始账期 2026-10 已结账不能重算，
+-- 承接表就地对调两列（MTC_CA_P_BOOT_FIX_MFGLAB，记在 BOOT_FIX），再对已结账的上期做一次模拟运行，下一期取期初时按模拟结果的四项比例拆分（MTC_CA_OPEN_MIX）
+CREATE COLUMN TABLE "MTC_CA_BOOT_FIX" (
+    "FcCode"     NVARCHAR(10)   NOT NULL,       -- 承接账期
+    "FixCode"    NVARCHAR(20)   NOT NULL,       -- MFGLAB：制造 / 人工已是正确口径（对调过，或承接用改正后的代码做的）
+    "UserCode"   NVARCHAR(50),
+    "FixTime"    TIMESTAMP,
+    "Msg"        NVARCHAR(500),
+    PRIMARY KEY ("FcCode", "FixCode")
+)
+@@
+COMMENT ON TABLE "MTC_CA_BOOT_FIX" IS '期初承接数据的修正记录（防止重复修正；重新承接时清空并按新代码登记）'
+@@
+CREATE COLUMN TABLE "MTC_CA_OPEN_MIX" (
+    "FcCode"     NVARCHAR(10)   NOT NULL,       -- 要修正期初构成的账期
+    "SrcRunId"   BIGINT         NOT NULL,       -- 上期的模拟运行（构成取它）
+    "PrevRunId"  BIGINT,                        -- 设置时上期取期初的正式运行（数量、金额仍取它）
+    "Reason"     NVARCHAR(500),
+    "UserCode"   NVARCHAR(50),
+    "SetTime"    TIMESTAMP,
+    "Msg"        NVARCHAR(1000),
+    PRIMARY KEY ("FcCode")
+)
+@@
+COMMENT ON TABLE "MTC_CA_OPEN_MIX" IS '期初构成修正：该账期取期初时，四项比例改取上期指定模拟运行的期末构成（数量、金额不变）'
+@@
+CREATE COLUMN TABLE "MTC_CA_OPEN_MIX_ITEM" (
+    "FcCode"     NVARCHAR(10)   NOT NULL,
+    "ItemCode"   NVARCHAR(50)   NOT NULL,
+    "Qty"        DECIMAL(19,6)  NOT NULL DEFAULT 0,
+    "Mat"        DECIMAL(19,6)  NOT NULL DEFAULT 0,
+    "Mfg"        DECIMAL(19,6)  NOT NULL DEFAULT 0,
+    "Lab"        DECIMAL(19,6)  NOT NULL DEFAULT 0,
+    "Sub"        DECIMAL(19,6)  NOT NULL DEFAULT 0,
+    PRIMARY KEY ("FcCode", "ItemCode")
+)
+@@
+COMMENT ON TABLE "MTC_CA_OPEN_MIX_ITEM" IS '期初构成修正：设置时从模拟运行复制的物料期末四项（模拟结果以后被清理也不影响）'
+@@
+CREATE COLUMN TABLE "MTC_CA_OPEN_MIX_OM" (
+    "FcCode"     NVARCHAR(10)   NOT NULL,
+    "OrderType"  NVARCHAR(20)   NOT NULL,
+    "OrderEntry" INTEGER        NOT NULL,
+    "ItemCode"   NVARCHAR(50)   NOT NULL,
+    "IssMat" DECIMAL(19,6) NOT NULL DEFAULT 0, "IssMfg" DECIMAL(19,6) NOT NULL DEFAULT 0,
+    "IssLab" DECIMAL(19,6) NOT NULL DEFAULT 0, "IssSub" DECIMAL(19,6) NOT NULL DEFAULT 0,
+    "CarMat" DECIMAL(19,6) NOT NULL DEFAULT 0, "CarMfg" DECIMAL(19,6) NOT NULL DEFAULT 0,
+    "CarLab" DECIMAL(19,6) NOT NULL DEFAULT 0, "CarSub" DECIMAL(19,6) NOT NULL DEFAULT 0,
+    PRIMARY KEY ("FcCode", "OrderType", "OrderEntry", "ItemCode")
+)
+@@
+COMMENT ON TABLE "MTC_CA_OPEN_MIX_OM" IS '期初构成修正：设置时从模拟运行复制的订单 × 材料累计领料 / 累计结转四项（口径同 P20_OPEN）'

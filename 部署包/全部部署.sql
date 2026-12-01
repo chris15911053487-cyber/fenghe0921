@@ -1,6 +1,6 @@
 -- FH100 成本核算一次性部署包（由 新框架/tools/build_deploy.py 生成，不要手改）
--- 生成时间 2026-11-13 19:44；旧模块来源 0921-数据库同步/（2026-10-11 15:33）
--- 内容：旧成本模块 92 个对象、配置数据 104 行、新框架 991 条语句。对象不带 schema 前缀，建在当前 schema。
+-- 生成时间 2026-12-01 07:14；旧模块来源 0921-数据库同步/（2026-10-11 15:33）
+-- 内容：旧成本模块 92 个对象、配置数据 104 行、新框架 1045 条语句。对象不带 schema 前缀，建在当前 schema。
 -- 语句之间用单独一行 @@ 分隔，每条以 "-- @stmt 说明" 开头。请用 部署包/ 里的执行程序执行（见 README.md）。
 -- 已有的表、索引、序列、旧模块视图和过程会跳过（不会覆盖）；新框架的视图、过程是 CREATE OR REPLACE，配置初值是 UPSERT。
 -- 未包含：MTC_COST_0302_INVNTDETAIL1_Backup_20260927（备份/测试对象）
@@ -18104,7 +18104,7 @@ UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBl
 
 @@
 -- @stmt 新框架 04_seed.sql #96
-UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('PRE-27', 'PRE', 270, '销售单据没有客户类型', '本期交货 / 退货 / 应收发票 / 贷项，以及截至期末仍未开票的交货 / 独立退货，销售订单类型（U_SalOrdType）在 @MTC_SALORDTYPE 中没有或客户类型不是国内客户 / 国外客户：DN03 取不到 6401 科目，AR03/AR04 不计提，样品 DN02/DN04 不生成（用户 2026-10-15 阻断）', 'Y', 'S12') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('PRE-27', 'PRE', 270, '销售单据没有客户类型', '本期交货 / 退货 / 应收发票 / 贷项，以及截至期末仍未开票的交货 / 独立退货，销售订单类型（U_SalOrdType）在 @MTC_SALORDTYPE 中没有或客户类型不是国内客户 / 国外客户：DN03 取不到 6401 科目，AR03/AR04 不计提，样品 DN02/DN04 不生成（用户 2026-10-15 阻断）；未开票的行含非库存物料，AR01/AR02 应收暂估同样按客户类型分国内 / 国外（2026-12-01）', 'Y', 'S12') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #97
@@ -18124,404 +18124,412 @@ UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBl
 
 @@
 -- @stmt 新框架 04_seed.sql #101
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('TB_EXTRA_ACCTS', '0000-00', '9999-99', ',', 'LIST', '执行台“科目余额表”：在默认范围（物料组存货科目、MTC_CA_C_ACCT 中的全部科目、5101 制造费用）之外再列出的科目或科目前缀，如 ,6602,1122,（用户 2026-10-15）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('PRE-32', 'PRE', 320, '交货 / 退货行手工关闭', '交货或销售退货行在 B1 里已关闭（含整张单据关闭），但按截至今天的开票、退货算仍有未清数量：没开票、没退货就关掉了。发出商品和 AR01–AR04 只按单据日期截止、不看行状态，这类行会一直被计提，140601、112203 / 112204 一直挂账。只列交货日期在本期末及以前的行。用户说明不会出现，只警告（用户 2026-12-01）', 'N', 'S12') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #102
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('QCP_PRICED_IN', '0000-00', '9999-99', ',I01,I03,I05,I07,I08,I09,I90,', 'LIST', 'PRE-23：数量为正时算作价格来源的入库交易类型（采购、生产 / 返工 / 委外完工、形态转换入库、期初生产入库）；这些行本身也不需要维护价') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('PRE-33', 'PRE', 330, '退货请求', '业务会用 退货请求（基于交货）→ 销售退货。发出商品和 AR01–AR04 只认基于交货的退货，经退货请求的退货不冲减原交货。列出截至期末：① 退货请求未清（货还没退回，原交货仍按未清计提，正常，提醒）；② 已经经退货请求做了销售退货、仍在计提范围的退货行（原交货仍按未清计提、退货按独立退货负数计提，两行一直挂着，退货成本可能和原交货不一致）。只警告（用户 2026-12-01）', 'N', 'S12') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #103
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('WW_WORTYPES', '0000-00', '9999-99', ',50,', 'LIST', '委外工单的订单类型（U_OrdType）：在产品记 WW_MAT（140801），完工 WW03、关单 JZ03，不分摊制造费用和人工（PRE-17/19 不查）；改了要同步改费用池分摊范围的订单类型（2026-10-27 由代码固定值改为参数）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('TB_EXTRA_ACCTS', '0000-00', '9999-99', ',', 'LIST', '执行台“科目余额表”：在默认范围（物料组存货科目、MTC_CA_C_ACCT 中的全部科目、5101 制造费用）之外再列出的科目或科目前缀，如 ,6602,1122,（用户 2026-10-15）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #104
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('REWORK_WORTYPES', '0000-00', '9999-99', ',30,', 'LIST', '返工单的订单类型：期初承接取旧框架料工费比例时跳过（领料和产出是同一物料）（2026-10-27 由代码固定值改为参数）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('QCP_PRICED_IN', '0000-00', '9999-99', ',I01,I03,I05,I07,I08,I09,I90,', 'LIST', 'PRE-23：数量为正时算作价格来源的入库交易类型（采购、生产 / 返工 / 委外完工、形态转换入库、期初生产入库）；这些行本身也不需要维护价') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #105
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('TRIAL_WORTYPES', '0000-00', '9999-99', ',40,', 'LIST', 'PRE-09：试打订单的订单类型（2026-10-27 由代码固定值改为参数）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('WW_WORTYPES', '0000-00', '9999-99', ',50,', 'LIST', '委外工单的订单类型（U_OrdType）：在产品记 WW_MAT（140801），完工 WW03、关单 JZ03，不分摊制造费用和人工（PRE-17/19 不查）；改了要同步改费用池分摊范围的订单类型（2026-10-27 由代码固定值改为参数）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #106
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('TRIAL_ISSUE_BUSITYPES', '0000-00', '9999-99', ',307,305,', 'LIST', 'PRE-09：试打订单允许的领料业务类型（@U_CIOTRN.Code，默认 307 试打领用、305 生产报废）（2026-10-27 由代码固定值改为参数）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('REWORK_WORTYPES', '0000-00', '9999-99', ',30,', 'LIST', '返工单的订单类型：期初承接取旧框架料工费比例时跳过（领料和产出是同一物料）（2026-10-27 由代码固定值改为参数）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #107
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('CONV_IN_BUSITYPE', '0000-00', '9999-99', '204', 'STR', '形态转换转入的业务类型（@U_CIOTRN.Code，I05）：P20_LINE 按行上 U_BaseType / U_BaseEntry / U_BaseLineGrpNum 配对，不关联订单；PRE-03 查一对一（2026-10-27 由代码固定值改为参数）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('TRIAL_WORTYPES', '0000-00', '9999-99', ',40,', 'LIST', 'PRE-09：试打订单的订单类型（2026-10-27 由代码固定值改为参数）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #108
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('CONV_OUT_BUSITYPE', '0000-00', '9999-99', '205', 'STR', '形态转换转出的业务类型（@U_CIOTRN.Code，O05），用法同 CONV_IN_BUSITYPE（2026-10-27 由代码固定值改为参数）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('TRIAL_ISSUE_BUSITYPES', '0000-00', '9999-99', ',307,305,', 'LIST', 'PRE-09：试打订单允许的领料业务类型（@U_CIOTRN.Code，默认 307 试打领用、305 生产报废）（2026-10-27 由代码固定值改为参数）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #109
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('RETURN_BUSITYPES', '0000-00', '9999-99', ',304,', 'LIST', '生产退料的业务类型：带订单的退料按该订单该材料的平均领料单价（RTN304 / RTN-01）（2026-10-27 由代码固定值改为参数）；收货单上用领料类业务类型（302、308、309 等）的行不用列在这里，自动按退料处理（用户确认 2026-10-30）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('CONV_IN_BUSITYPE', '0000-00', '9999-99', '204', 'STR', '形态转换转入的业务类型（@U_CIOTRN.Code，I05）：P20_LINE 按行上 U_BaseType / U_BaseEntry / U_BaseLineGrpNum 配对，不关联订单；PRE-03 查一对一（2026-10-27 由代码固定值改为参数）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #110
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('SAMPLE_SALTYPES', '0000-00', '9999-99', ',样品销售,', 'LIST', '样品销售：@MTC_SALORDTYPE.U_BusiType 为这些值的交货 / 退货走 DN02 / DN04（不结转 DN03、不计提 AR03 / AR04）（2026-10-27 由代码固定值改为参数）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('CONV_OUT_BUSITYPE', '0000-00', '9999-99', '205', 'STR', '形态转换转出的业务类型（@U_CIOTRN.Code，O05），用法同 CONV_IN_BUSITYPE（2026-10-27 由代码固定值改为参数）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #111
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('CUST_DOM', '0000-00', '9999-99', '国内客户', 'STR', '国内客户的客户类型（@MTC_SALORDTYPE.U_CustType）：DN03 / AR03 记 COGS_DOM，样品 DN02；PRE-27、POST-12 只认 CUST_DOM / CUST_EXP（2026-10-27 由代码固定值改为参数）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('RETURN_BUSITYPES', '0000-00', '9999-99', ',304,', 'LIST', '生产退料的业务类型：带订单的退料按该订单该材料的平均领料单价（RTN304 / RTN-01）（2026-10-27 由代码固定值改为参数）；收货单上用领料类业务类型（302、308、309 等）的行不用列在这里，自动按退料处理（用户确认 2026-10-30）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #112
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('CUST_EXP', '0000-00', '9999-99', '国外客户', 'STR', '国外客户的客户类型（@MTC_SALORDTYPE.U_CustType）：DN03 / AR04 记 COGS_EXP，样品 DN04（销项税按成本 × SAMPLE_EXPORT_FACTOR）（2026-10-27 由代码固定值改为参数）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('SAMPLE_SALTYPES', '0000-00', '9999-99', ',样品销售,', 'LIST', '样品销售：@MTC_SALORDTYPE.U_BusiType 为这些值的交货 / 退货走 DN02 / DN04（不结转 DN03、不计提 AR03 / AR04）（2026-10-27 由代码固定值改为参数）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #113
-UPSERT "MTC_CA_C_RULE" ("RuleId", "Scene", "Title", "Descr", "Basis") VALUES ('FIX-01', 'S11', '固定来源金额', '采购收货 / 退货（U_InitPrice 优先）、应付发票 / 贷项差额（没有基于收货的取发票行金额，#14）、库存重估 I11：按来源金额', '读代码') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('CUST_DOM', '0000-00', '9999-99', '国内客户', 'STR', '国内客户的客户类型（@MTC_SALORDTYPE.U_CustType）：DN03 / AR03 记 COGS_DOM，样品 DN02；PRE-27、POST-12 只认 CUST_DOM / CUST_EXP（2026-10-27 由代码固定值改为参数）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #114
-UPSERT "MTC_CA_C_RULE" ("RuleId", "Scene", "Title", "Descr", "Basis") VALUES ('WAVG-01', 'S1', '全月一次加权', '物料单价 =（期初 + 计价入库）÷（期初数量 + 计价入库数量），四项分别算；领料、销售出库、其他出入库、盘点、形态转换出库按此价', '读代码') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('CUST_EXP', '0000-00', '9999-99', '国外客户', 'STR', '国外客户的客户类型（@MTC_SALORDTYPE.U_CustType）：DN03 / AR04 记 COGS_EXP，样品 DN04（销项税按成本 × SAMPLE_EXPORT_FACTOR）（2026-10-27 由代码固定值改为参数）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #115
-UPSERT "MTC_CA_C_RULE" ("RuleId", "Scene", "Title", "Descr", "Basis") VALUES ('RVL-01', 'S13', '重估只调整结存', 'U_CalType=InvntCost 的重估计入期末金额，不参与当期加权单价', '读代码') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_RULE" ("RuleId", "Scene", "Title", "Descr", "Basis") VALUES ('FIX-01', 'S11', '固定来源金额', '采购收货 / 退货（U_InitPrice 优先）、应付发票 / 贷项差额（没有基于收货的取发票行金额，#14）、库存重估 I11：按来源金额', '读代码') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #116
-UPSERT "MTC_CA_C_RULE" ("RuleId", "Scene", "Title", "Descr", "Basis") VALUES ('CNL-01', 'S10', '取消单', '交货 / 退货的取消单：原单在本期且为固定价的按原单单位成本反向；否则按本期加权价（原单在本期按加权价时与原单同价相抵）', '建议') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_RULE" ("RuleId", "Scene", "Title", "Descr", "Basis") VALUES ('WAVG-01', 'S1', '全月一次加权', '物料单价 =（期初 + 计价入库）÷（期初数量 + 计价入库数量），四项分别算；领料、销售出库、其他出入库、盘点、形态转换出库按此价', '读代码') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #117
-UPSERT "MTC_CA_C_RULE" ("RuleId", "Scene", "Title", "Descr", "Basis") VALUES ('B1-01', 'S17', '没有订单的期初生产入库', 'I90 没有关联订单时取 B1 金额', '建议') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_RULE" ("RuleId", "Scene", "Title", "Descr", "Basis") VALUES ('RVL-01', 'S13', '重估只调整结存', 'U_CalType=InvntCost 的重估计入期末金额，不参与当期加权单价', '读代码') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #118
-UPSERT "MTC_CA_C_RULE" ("RuleId", "Scene", "Title", "Descr", "Basis") VALUES ('SRT-02', 'S10', '退货找不到原交货成本', '原交货不在新框架结果和旧 0302 中时按本期加权价，并在 POST-05 报出', '建议') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_RULE" ("RuleId", "Scene", "Title", "Descr", "Basis") VALUES ('CNL-01', 'S10', '取消单', '交货 / 退货的取消单：原单在本期且为固定价的按原单单位成本反向；否则按本期加权价（原单在本期按加权价时与原单同价相抵）', '建议') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #119
-UPSERT "MTC_CA_C_RULE" ("RuleId", "Scene", "Title", "Descr", "Basis") VALUES ('SRT-03', 'S10', '无原单退货没有维护价', '没有原交货、也没有期初维护价的销售退货按本期加权价，PRE-04 警告', '用户确认') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_RULE" ("RuleId", "Scene", "Title", "Descr", "Basis") VALUES ('B1-01', 'S17', '没有订单的期初生产入库', 'I90 没有关联订单时取 B1 金额', '建议') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #120
-UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-07', 'POST', 170, '物料异常标记', '负库存、用了维护价或期初单价兜底、无价、没有任何价格来源时按 0 成本入库（2026-10-29）、期末数量为 0 但金额不为 0 且超过尾差结转上限 TAIL_MAX（以内的由 TAIL-01 结转）', 'Y', 'S1') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_RULE" ("RuleId", "Scene", "Title", "Descr", "Basis") VALUES ('SRT-02', 'S10', '退货找不到原交货成本', '原交货不在新框架结果和旧 0302 中时按本期加权价，并在 POST-05 报出', '建议') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #121
-UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-14', 'POST', 175, '物料成本异常', '计算后逐物料检查单价、数量、金额：① 小尾差已结转（TAIL-01）② 挤进出库行的尾差绝对值 ≥ TAIL_WARN ③ 期末数量 0 金额不为 0 ④ 负库存、有数量无金额、金额为负 ⑤ 期末单价偏离本期加权单价 ⑥ 本期加权单价比期初单价波动超过 PRICE_JUMP_PCT 且影响金额超过 PRICE_JUMP_AMT ⑦ 有数量无金额的单据行（用户 2026-10-14）', 'Y', 'S16') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_RULE" ("RuleId", "Scene", "Title", "Descr", "Basis") VALUES ('SRT-03', 'S10', '无原单退货没有维护价', '没有原交货、也没有期初维护价的销售退货按本期加权价，PRE-04 警告', '用户确认') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #122
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('FEE_DEV_PCT', '0000-00', '9999-99', '30', 'DEC', 'POST-16 费用波动的比例上限（%）：制造 / 人工费用与基准金额、与按产量折算的金额都相差超过它才报（用户 2026-11-06）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-07', 'POST', 170, '物料异常标记', '负库存、用了维护价或期初单价兜底、无价、没有任何价格来源时按 0 成本入库（2026-10-29）、期末数量为 0 但金额不为 0 且超过尾差结转上限 TAIL_MAX（以内的由 TAIL-01 结转）', 'Y', 'S1') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #123
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('FEE_DEV_AMT', '0000-00', '9999-99', '50000', 'DEC', 'POST-16 费用波动的金额下限（元，含）：差额达到本值才报，避免小费用池刷屏（用户 2026-11-06）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-14', 'POST', 175, '物料成本异常', '计算后逐物料检查单价、数量、金额：① 小尾差已结转（TAIL-01）② 挤进出库行的尾差绝对值 ≥ TAIL_WARN ③ 期末数量 0 金额不为 0 ④ 负库存、有数量无金额、金额为负 ⑤ 期末单价偏离本期加权单价 ⑥ 本期加权单价比期初单价波动超过 PRICE_JUMP_PCT 且影响金额超过 PRICE_JUMP_AMT ⑦ 有数量无金额的单据行（用户 2026-10-14）', 'Y', 'S16') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #124
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('FEE_BASE_MONTHS', '0000-00', '9999-99', '6', 'INT', 'POST-16 费用波动的基准月数：取本期之前最近几个已计算账期的中位数，不足 3 个月不比较（用户 2026-11-06）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('FEE_DEV_PCT', '0000-00', '9999-99', '30', 'DEC', 'POST-16 费用波动的比例上限（%）：制造 / 人工费用与基准金额、与按产量折算的金额都相差超过它才报（用户 2026-11-06）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #125
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('FEE_DEV_PCT', 'PARAM', '尾差与校验', 344, '费用波动报警比例', 'DEC', NULL, '%：POST-16 制造 / 人工费用与基准相差超过它才报，如 30') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('FEE_DEV_AMT', '0000-00', '9999-99', '50000', 'DEC', 'POST-16 费用波动的金额下限（元，含）：差额达到本值才报，避免小费用池刷屏（用户 2026-11-06）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #126
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('FEE_DEV_AMT', 'PARAM', '尾差与校验', 345, '费用波动报警金额', 'DEC', NULL, '元（含）：POST-16 差额达到本值才报，如 50000') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('FEE_BASE_MONTHS', '0000-00', '9999-99', '6', 'INT', 'POST-16 费用波动的基准月数：取本期之前最近几个已计算账期的中位数，不足 3 个月不比较（用户 2026-11-06）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #127
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('FEE_BASE_MONTHS', 'PARAM', '尾差与校验', 346, '费用波动基准月数', 'INT', NULL, 'POST-16 取本期之前最近几个账期的中位数，如 6；不足 3 个月不比较') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('FEE_DEV_PCT', 'PARAM', '尾差与校验', 344, '费用波动报警比例', 'DEC', NULL, '%：POST-16 制造 / 人工费用与基准相差超过它才报，如 30') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #128
-UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-16', 'POST', 178, '制造 / 人工费用波动', '制造费用、人工费用（全部、各费用池）与本期之前最近 FEE_BASE_MONTHS 个账期的中位数比较，不含关单差异和历史委外转出：金额偏离基准，且也偏离“基准单位费用 × 本期产量”（产量能解释的不报）时报出，偏离 = 差额 ≥ FEE_DEV_AMT 且比例 > FEE_DEV_PCT；本期完全没有费用也报。用来发现单据做错、费用漏记或多记。固定只警告（用户 2026-11-06）', 'N', 'S6') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('FEE_DEV_AMT', 'PARAM', '尾差与校验', 345, '费用波动报警金额', 'DEC', NULL, '元（含）：POST-16 差额达到本值才报，如 50000') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #129
-UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-17', 'POST', 179, '加权价入库 0 成本', '盘盈、其他入库、无原单退货等按加权价入库的物料，算出的单价为 0（如只有 0 金额的采购收货，或期初有数量没有金额），这些入库都是 0 成本；固定只警告（用户 2026-11-06）。完全没有单价来源的归 POST-07', 'N', 'S1') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('FEE_BASE_MONTHS', 'PARAM', '尾差与校验', 346, '费用波动基准月数', 'INT', NULL, 'POST-16 取本期之前最近几个账期的中位数，如 6；不足 3 个月不比较') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #130
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('ISSUE_DEV_PCT', '0000-00', '9999-99', '10', 'DEC', 'POST-20 单耗偏离的比例上限（%）：订单 × 材料累计领料数量与按计划应领相差超过它才报（用户 2026-11-11）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-16', 'POST', 178, '制造 / 人工费用波动', '制造费用、人工费用（全部、各费用池）与本期之前最近 FEE_BASE_MONTHS 个账期的中位数比较，不含关单差异和历史委外转出：金额偏离基准，且也偏离“基准单位费用 × 本期产量”（产量能解释的不报）时报出，偏离 = 差额 ≥ FEE_DEV_AMT 且比例 > FEE_DEV_PCT；本期完全没有费用也报。用来发现单据做错、费用漏记或多记。固定只警告（用户 2026-11-06）', 'N', 'S6') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #131
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('ISSUE_DEV_AMT', '0000-00', '9999-99', '500', 'DEC', 'POST-20 单耗偏离的影响金额下限（元，含）：偏离数量 × 物料本期单价达到本值才报（用户 2026-11-11）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-17', 'POST', 179, '加权价入库 0 成本', '盘盈、其他入库、无原单退货等按加权价入库的物料，算出的单价为 0（如只有 0 金额的采购收货，或期初有数量没有金额），这些入库都是 0 成本；固定只警告（用户 2026-11-06）。完全没有单价来源的归 POST-07', 'N', 'S1') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #132
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('ISSUE_DEV_PCT', 'PARAM', '尾差与校验', 347, '单耗偏离报警比例', 'DEC', NULL, '%：POST-20 订单累计领料与按计划应领相差超过它才报，如 10') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('ISSUE_DEV_PCT', '0000-00', '9999-99', '10', 'DEC', 'POST-20 单耗偏离的比例上限（%）：订单 × 材料累计领料数量与按计划应领相差超过它才报（用户 2026-11-11）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #133
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('ISSUE_DEV_AMT', 'PARAM', '尾差与校验', 348, '单耗偏离报警金额', 'DEC', NULL, '元（含）：POST-20 偏离数量 × 单价达到本值才报，如 500') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('ISSUE_DEV_AMT', '0000-00', '9999-99', '500', 'DEC', 'POST-20 单耗偏离的影响金额下限（元，含）：偏离数量 × 物料本期单价达到本值才报（用户 2026-11-11）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #134
-UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-18', 'POST', 141, '领料完整性', '① 按订单核对：收发存明细里挂订单的领料 / 退料行合计 = 订单本期领料（不含加工费）；订单不在本期订单清单时这些行的金额进不了在产品 ② 生产领料（B03）、完工入库（B01）类业务没挂订单的行，按普通出入库计价，不进任何订单。固定只警告（用户 2026-11-11）', 'N', 'S5') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('ISSUE_DEV_PCT', 'PARAM', '尾差与校验', 347, '单耗偏离报警比例', 'DEC', NULL, '%：POST-20 订单累计领料与按计划应领相差超过它才报，如 10') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #135
-UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-19', 'POST', 142, '完工没有材料', '本期有完工入库，但本级材料（完工成本 − 本级分摊制造、人工 − 加工费结转，同 R02 本级分摊·材料）≤ 0：没领料就入库、领料挂错订单，或退料多于领料。固定只警告（用户 2026-11-11）', 'N', 'S5') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('ISSUE_DEV_AMT', 'PARAM', '尾差与校验', 348, '单耗偏离报警金额', 'DEC', NULL, '元（含）：POST-20 偏离数量 × 单价达到本值才报，如 500') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #136
-UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-20', 'POST', 143, '单耗偏离', '订单 × 材料：累计净领料数量与按计划应领（订单用料计划数 ÷ 订单计划数 × 累计完工数）比较。少领：本期有完工或关单的订单都比；超领、计划外领料（替代料）只比已完工的订单（本期关单或累计完工 ≥ 计划数）。偏离比例 > ISSUE_DEV_PCT 且影响金额（偏离数量 × 本期单价）≥ ISSUE_DEV_AMT 才报；不含加工费和联产品。固定只警告（用户 2026-11-11）', 'N', 'S5') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-18', 'POST', 141, '领料完整性', '① 按订单核对：收发存明细里挂订单的领料 / 退料行合计 = 订单本期领料（不含加工费）；订单不在本期订单清单时这些行的金额进不了在产品 ② 生产领料（B03）、完工入库（B01）类业务没挂订单的行，按普通出入库计价，不进任何订单。固定只警告（用户 2026-11-11）', 'N', 'S5') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #137
-UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-05', 'POST', 150, '配对金额', 'I05 = −O05；退货、取消单按原单成本；找不到原单按加权价兜底的行', 'Y', 'S3') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-19', 'POST', 142, '完工没有材料', '本期有完工入库，但本级材料（完工成本 − 本级分摊制造、人工 − 加工费结转，同 R02 本级分摊·材料）≤ 0：没领料就入库、领料挂错订单，或退料多于领料。固定只警告（用户 2026-11-11）', 'N', 'S5') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #138
+UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-20', 'POST', 143, '单耗偏离', '订单 × 材料：累计净领料数量与按计划应领（订单用料计划数 ÷ 订单计划数 × 累计完工数）比较。少领：本期有完工或关单的订单都比；超领、计划外领料（替代料）只比已完工的订单（本期关单或累计完工 ≥ 计划数）。偏离比例 > ISSUE_DEV_PCT 且影响金额（偏离数量 × 本期单价）≥ ISSUE_DEV_AMT 才报；不含加工费和联产品。固定只警告（用户 2026-11-11）', 'N', 'S5') WITH PRIMARY KEY
+
+@@
+-- @stmt 新框架 04_seed.sql #139
+UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-05', 'POST', 150, '配对金额', 'I05 = −O05；退货、取消单按原单成本；找不到原单按加权价兜底的行', 'Y', 'S3') WITH PRIMARY KEY
+
+@@
+-- @stmt 新框架 04_seed.sql #140
 -- 数据字典：快照表（S 层）和配置表的数据来源（用户 2026-10-14，执行台“说明书 → 表与字段”显示、可搜索）
 UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_S_ITEM', 'S', 'P20_ITEM：OITM 物料、OITB 物料组（U_ItemGrpType 车间类别）、OITT / ITT1 当前 BOM（算层级），MTC_CA_C_LEVEL_OVR 层级覆盖') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #139
+-- @stmt 新框架 04_seed.sql #141
 UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_S_LINE', 'S', 'P20_LINE：OIVL 库存记录（计价仓库 OWHS.U_IsCost=Y），交易类型取 MTC_VIEW_Document + @U_CIOTRN（59/60 的 U_TrsName）+ @MTC_COST_IOTYPE；采购收货 / 退货 / 发票 OPDN·PDN1、ORPD·RPD1、OPCH·PCH1、ORPC·RPC1；销售退货 RDN1；库存重估 @MTC_OMRV / @MTC_OMRV1；P20_AP 用 S_AP_MOVE 覆盖材料暂估金额') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #140
+-- @stmt 新框架 04_seed.sql #142
 UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_S_ORDER', 'S', 'P20_ORDER：OWOR 生产 / 委外订单（U_OrdType 工单类型）、@MTC_OWOR 返工单（U_OrdType、U_ItemCode、U_PlannedQty）') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #141
+-- @stmt 新框架 04_seed.sql #143
 UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_S_ORDER_LINE', 'S', 'P20_ORDER：WOR1 生产订单行、@MTC_WOR1 返工单行（计划用料）') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #142
+-- @stmt 新框架 04_seed.sql #144
 UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_S_EXP', 'S', 'P20_EXP：OJDT / JDT1 已过账凭证（人工科目 LAB_EXP、制造费用科目 MFG_EXP_PREFIX 开头，凭证代码在 EXP_JDT_TRANSCODES；取值见 B1 @MTC_CA_PARAM），@MTC_OMRV / @MTC_OMRV1 库存重估，OWOR / @MTC_OWOR 找订单') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #143
+-- @stmt 新框架 04_seed.sql #145
 UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_S_SUBFEE', 'S', 'P20_SUBFEE：委外加工费收货 OPDN / PDN1（U_BaseType / U_BaseEntry 指向生产收货 IGN1，U_OWORNum 找 OWOR）、退货 ORPD / RPD1，@MTC_OMRV / @MTC_OMRV1 中 U_BaseType=ProWW 的重估行，@MTC_OWOR 返工单') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #144
+-- @stmt 新框架 04_seed.sql #146
 UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_S_AP_MOVE', 'S', 'P20_AP：采购收货 OPDN / PDN1、采购退货 ORPD / RPD1、应付发票 OPCH / PCH1、应付贷项 ORPC / RPC1（暂估价 U_InitPrice / U_IsPrice / Price），OITM 判断库存物料，@MTC_COST_IOTYPE') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #145
+-- @stmt 新框架 04_seed.sql #147
 UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_S_HOURS', 'S', 'P20_MISC：B1 生产工时 @MTC_COST_TIME（表头 U_FcCode 账期、Canceled）+ @MTC_COST_TIME1（行 U_ItemCode 物料、U_Time 单位工时）；同一物料多行取最大值（PRE-13 报出）') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #146
+-- @stmt 新框架 04_seed.sql #148
 UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_S_QCPRICE', 'S', 'P20_MISC：B1 期初单价维护 @MTC_COST_QCPRICE（表头 U_FcCode）+ @MTC_COST_QCPRICE1（行 U_ItemCode、U_Price）') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #147
+-- @stmt 新框架 04_seed.sql #149
 UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_S_OPEN', 'S', 'P20_OPEN：上期是承接账期时取 MTC_CA_BOOT_ITEM（旧框架 0301 期末，P_BOOTSTRAP 写入，料工费按 BOOT_RATIO 拆分）；否则取上期最近一次成功正式运行的 R_ITEM 期末') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #148
+-- @stmt 新框架 04_seed.sql #150
 UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_S_ORDER_OPEN', 'S', 'P20_OPEN：上期是承接账期时取 MTC_CA_BOOT_ORDER_MAT（旧框架 CO4011 / ZCP1，按领用材料的 BOOT_RATIO 拆分料工费）；否则取上期最近一次成功正式运行的 R_ORDER_MAT 累计数（未关闭订单）') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #149
+-- @stmt 新框架 04_seed.sql #151
 UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_C_POOL', 'C', 'P05：B1 @MTC_CA_POOL（Code、Name、U_IsDefault、U_Descr）有数据时每次运行前整表覆盖；没有时用种子值') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #150
+-- @stmt 新框架 04_seed.sql #152
 UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_C_POOL_SRC', 'C', 'P05：B1 @MTC_CA_POOL1（U_OcrCode、U_FromFc、U_ToFc）') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #151
+-- @stmt 新框架 04_seed.sql #153
 UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_C_POOL_TGT', 'C', 'P05：B1 @MTC_CA_POOL2（U_MatchBy、U_MatchVal、U_WorTypes、U_FromFc、U_ToFc）') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #152
+-- @stmt 新框架 04_seed.sql #154
 UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_C_ACCT', 'C', 'MFG_EXP_PREFIX / LAB_EXP 两行由 P05 从 B1 @MTC_CA_PARAM（没有时读旧 @MTC_CA_EXPSET1）同步（有数据时）；其余科目用种子值') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #153
+-- @stmt 新框架 04_seed.sql #155
 UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_C_PARAM', 'C', 'MTC_CA_C_PARAM_DEF 登记的参数由 P05 从 B1 @MTC_CA_PARAM（没有时读旧 @MTC_CA_EXPSET1）同步，B1 里出现的以 B1 为准；CLOSE_DIF_POOL 取 @MTC_CA_POOL.U_IsCloseDif=Y 的池（有数据时）；其余参数用种子值') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #154
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('JV_REV_TRANSCODES', '0000-00', '9999-99', ',AR03,AR04,', 'LIST', '生成 SAP 凭单时下月初自动冲销的凭证代码：凭单勾选冲销（OBTF.AutoStorno），冲销日期 = 下一账期第一天；同旧 COJZ_01/03 的 U_IsRev（用户 2026-10-19）') WITH PRIMARY KEY
+-- @stmt 新框架 04_seed.sql #156
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('JV_REV_TRANSCODES', '0000-00', '9999-99', ',AR01,AR02,AR03,AR04,', 'LIST', '生成 SAP 凭单时下月初自动冲销的凭证代码：凭单勾选冲销（OBTF.AutoStorno），冲销日期 = 下一账期第一天；同旧 COJZ_01/03 的 U_IsRev（用户 2026-10-19）；AR01 / AR02 应收暂估同旧 FI4103 下月冲销（2026-12-01）') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #155
+-- @stmt 新框架 04_seed.sql #157
 -- 参数目录（用户 2026-10-28：参数改在 B1 @MTC_CA_PARAM 平铺表格维护）。新增可在 B1 维护的参数时在这里加一行
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('MFG_EXP_PREFIX', 'ACCT', '费用归集', 110, '制造费用科目前缀', 'STR', NULL, '凭证里以它开头的科目计入制造费用，如 5101') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #156
+-- @stmt 新框架 04_seed.sql #158
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('LAB_EXP', 'ACCT', '费用归集', 120, '人工费用科目', 'STR', NULL, '科目代码，如 500102') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #157
+-- @stmt 新框架 04_seed.sql #159
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('EXP_JDT_TRANSCODES', 'PARAM', '费用归集', 130, '计入费用池的凭证代码', 'LIST', NULL, 'OJDT.TransCode，逗号分隔；“空”= 没有凭证代码的手工凭证。如 空,PP03,MR03,MR11,MR12') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #158
+-- @stmt 新框架 04_seed.sql #160
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('SUBFEE_ITEM', 'PARAM', '费用归集', 140, '委外加工费物料', 'STR', NULL, '物料代码，如 X0510001') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #159
+-- @stmt 新框架 04_seed.sql #161
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('START_FC', 'PARAM', '计算控制', 210, '新框架起始账期', 'FC', NULL, 'YYYY-MM。上线后不要改，会打乱期初承接') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #160
+-- @stmt 新框架 04_seed.sql #162
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('BOOTSTRAP_FC', 'PARAM', '计算控制', 220, '期初承接账期', 'FC', NULL, 'YYYY-MM，从旧框架该期结果取期初。上线后不要改') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #161
+-- @stmt 新框架 04_seed.sql #163
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('CONV_PRICE', 'PARAM', '计算控制', 230, '收敛标准：单价', 'DEC', NULL, '物料单价两轮之差的上限，如 0.000001；不清楚不要改') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #162
+-- @stmt 新框架 04_seed.sql #164
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('CONV_AMT', 'PARAM', '计算控制', 240, '收敛标准：金额', 'DEC', NULL, '费用池、关单差异两轮之差的上限（元），如 0.01；不清楚不要改') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #163
+-- @stmt 新框架 04_seed.sql #165
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('MAX_ITER', 'PARAM', '计算控制', 250, '最大迭代轮数', 'INT', NULL, '整数，超过仍不收敛则不写结果，如 50') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #164
+-- @stmt 新框架 04_seed.sql #166
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('ITER_TRACE_TOP', 'PARAM', '计算控制', 252, '迭代明细记录物料数', 'INT', NULL, '整数，每轮记录单价变化最大的前 N 个物料，排查不收敛用，如 30；0 = 不记') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #165
+-- @stmt 新框架 04_seed.sql #167
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('KEEP_NOCONV', 'PARAM', '计算控制', 254, '未收敛 / 出错时保留中间结果', 'STR', 'Y,N', 'Y = 未收敛或迭代及以后出错时，保留本次快照和最后一轮中间结果（可在执行台查看、导出排查），下次成功运行时自动删除；N = 删除') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #166
+-- @stmt 新框架 04_seed.sql #168
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('LEVEL_GUARD', 'PARAM', '计算控制', 260, '层级计算保护上限', 'INT', NULL, '整数，防循环引用，不是业务层数，如 30') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #167
+-- @stmt 新框架 04_seed.sql #169
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('QCP_PRICED_IN', 'PARAM', '计算控制', 270, 'PRE-23 价格来源入库类型', 'LIST', NULL, '交易类型逗号分隔，如 I01,I03,I05,I07,I08,I09,I90') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #168
+-- @stmt 新框架 04_seed.sql #170
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('LEGACY_INITPRICE_DATE', 'PARAM', '计算控制', 280, '按 U_InitPrice 取成本的截止日', 'DATE', NULL, 'YYYY-MM-DD，该日及以前的交货 / 退货按行上 U_InitPrice 取成本') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #169
+-- @stmt 新框架 04_seed.sql #171
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('TAIL_MAX', 'PARAM', '尾差与校验', 310, '零库存尾差结转上限', 'DEC', NULL, '元（含）：期末数量 0、金额在 ± 本值以内的结转 640101（JZ04），如 0.02') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #170
+-- @stmt 新框架 04_seed.sql #172
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('TAIL_WARN', 'PARAM', '尾差与校验', 320, '尾差报警下限', 'DEC', NULL, '元（含）：POST-14 挤进出库行的尾差绝对值达到本值才报，如 0.1') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #171
+-- @stmt 新框架 04_seed.sql #173
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('PRICE_JUMP_PCT', 'PARAM', '尾差与校验', 330, '价格波动报警比例', 'DEC', NULL, '%：POST-14 价格波动 / 期末单价偏离，如 30') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #172
+-- @stmt 新框架 04_seed.sql #174
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('PRICE_JUMP_AMT', 'PARAM', '尾差与校验', 340, '价格波动报警金额', 'DEC', NULL, '元：POST-14 价格波动的影响金额下限，如 100') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #173
+-- @stmt 新框架 04_seed.sql #175
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('CHECK_DTL_MAX', 'PARAM', '尾差与校验', 350, '每项校验保留明细行数', 'INT', NULL, '整数，如 200') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #174
+-- @stmt 新框架 04_seed.sql #176
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('ACCT_CHECK_BUSITYPES', 'PARAM', '尾差与校验', 360, 'PRE-25 核对科目的业务类型', 'LIST', NULL, '@U_CIOTRN.Code 逗号分隔，如 210') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #175
+-- @stmt 新框架 04_seed.sql #177
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('PRE08_EXCL_WHS', 'PARAM', '尾差与校验', 370, 'PRE-08 不报的不计价仓库', 'LIST', NULL, '仓库代码逗号分隔，可以为空，如 S300,WX01') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #176
+-- @stmt 新框架 04_seed.sql #178
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('COST_TRANSCODES', 'PARAM', '凭证与对账', 410, '成本模块生成的凭证代码', 'LIST', NULL, '凭证代码逗号分隔；要和代码实际生成的一致，不要随意增删') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 04_seed.sql #177
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('JV_REV_TRANSCODES', 'PARAM', '凭证与对账', 420, '凭单下月初自动冲销的凭证代码', 'LIST', NULL, '凭证代码逗号分隔，如 AR03,AR04') WITH PRIMARY KEY
-
-@@
--- @stmt 新框架 04_seed.sql #178
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('RECON_BLOCK_ON', 'PARAM', '凭证与对账', 430, '财务对账按哪列差额阻断', 'STR', 'CUR,END', 'CUR 本期差额（期初差额只列示）/ END 期末差额') WITH PRIMARY KEY
-
-@@
 -- @stmt 新框架 04_seed.sql #179
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('RECON_COSTONLY_AREAS', 'PARAM', '凭证与对账', 440, '只比较成本凭证的对账项', 'LIST', NULL, '可选 STOCK、WIP_PROD、WW_MAT、WW_FEE、GOODS、AP，逗号分隔') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('JV_REV_TRANSCODES', 'PARAM', '凭证与对账', 420, '凭单下月初自动冲销的凭证代码', 'LIST', NULL, '凭证代码逗号分隔，如 AR01,AR02,AR03,AR04') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #180
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('PUR2_REV_ACCTS', 'PARAM', '凭证与对账', 450, 'PUR2 冲回发票凭证的科目', 'LIST', NULL, '科目或前 4 位，逗号分隔，如 1403,1405,1409,220202') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('RECON_BLOCK_ON', 'PARAM', '凭证与对账', 430, '财务对账按哪列差额阻断', 'STR', 'CUR,END', 'CUR 本期差额（期初差额只列示）/ END 期末差额') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #181
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('PUR3_REV_ACCTS', 'PARAM', '凭证与对账', 460, 'PUR3 冲回发票凭证的科目', 'LIST', NULL, '科目或前 4 位，逗号分隔，如 140802') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('RECON_COSTONLY_AREAS', 'PARAM', '凭证与对账', 440, '只比较成本凭证的对账项', 'LIST', NULL, '可选 STOCK、WIP_PROD、WW_MAT、WW_FEE、GOODS、AP，逗号分隔') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #182
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('PUR_STDVAR_ACCTS', 'PARAM', '凭证与对账', 465, 'PUR 勾稽：标准成本差异科目（补充）', 'LIST', NULL, '除物料组的价格差异科目、差异科目外，B1 标准成本凭证还会用到的差异科目；POST-15 要求这些科目在采购单据上净额为 0。逗号分隔，可空') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('PUR2_REV_ACCTS', 'PARAM', '凭证与对账', 450, 'PUR2 冲回发票凭证的科目', 'LIST', NULL, '科目或前 4 位，逗号分隔，如 1403,1405,1409,220202') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #183
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('INITPRICE_NEW_FROM', 'PARAM', '凭证与对账', 466, '指定单价 U_InitPrice 报出起始日', 'DATE', NULL, 'YYYY-MM-DD；这天及以后的收货 / 退货用了 U_InitPrice 时 POST-15 报出，如 2026-01-01') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('PUR3_REV_ACCTS', 'PARAM', '凭证与对账', 460, 'PUR3 冲回发票凭证的科目', 'LIST', NULL, '科目或前 4 位，逗号分隔，如 140802') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #184
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('POST_WARN_IDS', 'PARAM', '计算控制', 285, '只警告的计算后校验', 'LIST', NULL, '校验编号，逗号分隔，如 POST-15；不在这里的计算后校验一律阻断') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('PUR_STDVAR_ACCTS', 'PARAM', '凭证与对账', 465, 'PUR 勾稽：标准成本差异科目（补充）', 'LIST', NULL, '除物料组的价格差异科目、差异科目外，B1 标准成本凭证还会用到的差异科目；POST-15 要求这些科目在采购单据上净额为 0。逗号分隔，可空') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #185
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('TB_EXTRA_ACCTS', 'PARAM', '凭证与对账', 470, '科目余额表额外列出的科目', 'LIST', NULL, '科目或科目前缀，逗号分隔，可以为空，如 6602,1122') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('INITPRICE_NEW_FROM', 'PARAM', '凭证与对账', 466, '指定单价 U_InitPrice 报出起始日', 'DATE', NULL, 'YYYY-MM-DD；这天及以后的收货 / 退货用了 U_InitPrice 时 POST-15 报出，如 2026-01-01') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #186
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('SAMPLE_VAT_RATE', 'PARAM', '凭证与对账', 480, '样品视同销售税率', 'DEC', NULL, '小数，如 0.13') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('POST_WARN_IDS', 'PARAM', '计算控制', 285, '只警告的计算后校验', 'LIST', NULL, '校验编号，逗号分隔，如 POST-15；不在这里的计算后校验一律阻断') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #187
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('SAMPLE_VAT_DIV', 'PARAM', '凭证与对账', 490, '国内样品销项税除数', 'DEC', NULL, '销项税 = 数量 × 平台价 ÷ 本值 × 税率，如 1.13') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('TB_EXTRA_ACCTS', 'PARAM', '凭证与对账', 470, '科目余额表额外列出的科目', 'LIST', NULL, '科目或科目前缀，逗号分隔，可以为空，如 6602,1122') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #188
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('SAMPLE_EXPORT_FACTOR', 'PARAM', '凭证与对账', 500, '国外样品销项税成本倍数', 'DEC', NULL, '销项税 = 成本 × 本值 × 税率，如 1.5') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('SAMPLE_VAT_RATE', 'PARAM', '凭证与对账', 480, '样品视同销售税率', 'DEC', NULL, '小数，如 0.13') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #189
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('WW_WORTYPES', 'PARAM', '业务口径', 510, '委外工单的订单类型', 'LIST', NULL, 'U_OrdType 逗号分隔，如 50；改了要同步改费用池分摊范围的订单类型') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('SAMPLE_VAT_DIV', 'PARAM', '凭证与对账', 490, '国内样品销项税除数', 'DEC', NULL, '销项税 = 数量 × 平台价 ÷ 本值 × 税率，如 1.13') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #190
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('REWORK_WORTYPES', 'PARAM', '业务口径', 520, '返工单的订单类型', 'LIST', NULL, 'U_OrdType 逗号分隔，如 30') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('SAMPLE_EXPORT_FACTOR', 'PARAM', '凭证与对账', 500, '国外样品销项税成本倍数', 'DEC', NULL, '销项税 = 成本 × 本值 × 税率，如 1.5') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #191
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('TRIAL_WORTYPES', 'PARAM', '业务口径', 530, '试打订单的订单类型', 'LIST', NULL, 'U_OrdType 逗号分隔，如 40') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('WW_WORTYPES', 'PARAM', '业务口径', 510, '委外工单的订单类型', 'LIST', NULL, 'U_OrdType 逗号分隔，如 50；改了要同步改费用池分摊范围的订单类型') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #192
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('TRIAL_ISSUE_BUSITYPES', 'PARAM', '业务口径', 540, '试打允许的领料业务类型', 'LIST', NULL, '@U_CIOTRN.Code 逗号分隔，如 307,305') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('REWORK_WORTYPES', 'PARAM', '业务口径', 520, '返工单的订单类型', 'LIST', NULL, 'U_OrdType 逗号分隔，如 30') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #193
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('CONV_IN_BUSITYPE', 'PARAM', '业务口径', 550, '形态转换转入业务类型', 'STR', NULL, '@U_CIOTRN.Code，如 204（I05）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('TRIAL_WORTYPES', 'PARAM', '业务口径', 530, '试打订单的订单类型', 'LIST', NULL, 'U_OrdType 逗号分隔，如 40') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #194
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('CONV_OUT_BUSITYPE', 'PARAM', '业务口径', 560, '形态转换转出业务类型', 'STR', NULL, '@U_CIOTRN.Code，如 205（O05）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('TRIAL_ISSUE_BUSITYPES', 'PARAM', '业务口径', 540, '试打允许的领料业务类型', 'LIST', NULL, '@U_CIOTRN.Code 逗号分隔，如 307,305') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #195
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('RETURN_BUSITYPES', 'PARAM', '业务口径', 570, '生产退料业务类型', 'LIST', NULL, '@U_CIOTRN.Code 逗号分隔，如 304；收货单上用领料类业务类型（302、308、309 等）的行自动按退料处理，不用填') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('CONV_IN_BUSITYPE', 'PARAM', '业务口径', 550, '形态转换转入业务类型', 'STR', NULL, '@U_CIOTRN.Code，如 204（I05）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #196
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('SAMPLE_SALTYPES', 'PARAM', '业务口径', 580, '样品销售的业务类型', 'LIST', NULL, '@MTC_SALORDTYPE.U_BusiType 逗号分隔，如 样品销售') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('CONV_OUT_BUSITYPE', 'PARAM', '业务口径', 560, '形态转换转出业务类型', 'STR', NULL, '@U_CIOTRN.Code，如 205（O05）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #197
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('CUST_DOM', 'PARAM', '业务口径', 590, '国内客户的客户类型', 'STR', NULL, '@MTC_SALORDTYPE.U_CustType，如 国内客户') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('RETURN_BUSITYPES', 'PARAM', '业务口径', 570, '生产退料业务类型', 'LIST', NULL, '@U_CIOTRN.Code 逗号分隔，如 304；收货单上用领料类业务类型（302、308、309 等）的行自动按退料处理，不用填') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #198
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('CUST_EXP', 'PARAM', '业务口径', 600, '国外客户的客户类型', 'STR', NULL, '@MTC_SALORDTYPE.U_CustType，如 国外客户') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('SAMPLE_SALTYPES', 'PARAM', '业务口径', 580, '样品销售的业务类型', 'LIST', NULL, '@MTC_SALORDTYPE.U_BusiType 逗号分隔，如 样品销售') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #199
-UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_C_PARAM_DEF', 'C', '种子数据（04_seed.sql）；B1 @MTC_CA_PARAM 的 Name / U_Category / U_DataType / U_Hint 由 sl_import_costcfg.py --param 按它写入') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('CUST_DOM', 'PARAM', '业务口径', 590, '国内客户的客户类型', 'STR', NULL, '@MTC_SALORDTYPE.U_CustType，如 国内客户') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 04_seed.sql #200
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('CUST_EXP', 'PARAM', '业务口径', 600, '国外客户的客户类型', 'STR', NULL, '@MTC_SALORDTYPE.U_CustType，如 国外客户') WITH PRIMARY KEY
+
+@@
+-- @stmt 新框架 04_seed.sql #201
+UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_C_PARAM_DEF', 'C', '种子数据（04_seed.sql）；B1 @MTC_CA_PARAM 的 Name / U_Category / U_DataType / U_Hint 由 sl_import_costcfg.py --param 按它写入') WITH PRIMARY KEY
+
+@@
+-- @stmt 新框架 04_seed.sql #202
 UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_C_PARAM_B1', 'C', 'B1 @MTC_CA_PARAM 的原样快照：P05 调 MTC_CA_P_PARAM_B1_SNAP 整表刷新，B1 保存时 MTC_CA_P_B1CFG_TN 逐行刷新；用来判断锁定（U_Locked = Y）的参数有没有被改，计算不读') WITH PRIMARY KEY
 
 @@
@@ -19577,6 +19585,137 @@ END
 COMMENT ON TABLE "MTC_CA_BOOT_RATIO" IS '期初承接：物料料工费比例（旧 0321_OWOR_SUM 最近有完工账期的完工成本四项，材料按领料逐级展开；用户 2026-10-18），拆分 BOOT_ITEM 期末和订单领料'
 
 @@
+-- @stmt 新框架 06_snapshot_tables.sql #45
+-- 期初构成修正（用户 2026-11-23）：承接比例的制造 / 人工取反（旧 3LabAmount = 制造、2ManExp = 人工），起始账期 2026-10 已结账不能重算，
+-- 承接表就地对调两列（MTC_CA_P_BOOT_FIX_MFGLAB，记在 BOOT_FIX），再对已结账的上期做一次模拟运行，下一期取期初时按模拟结果的四项比例拆分（MTC_CA_OPEN_MIX）
+CREATE COLUMN TABLE "MTC_CA_BOOT_FIX" (
+    "FcCode"     NVARCHAR(10)   NOT NULL,       -- 承接账期
+    "FixCode"    NVARCHAR(20)   NOT NULL,       -- MFGLAB：制造 / 人工已是正确口径（对调过，或承接用改正后的代码做的）
+    "UserCode"   NVARCHAR(50),
+    "FixTime"    TIMESTAMP,
+    "Msg"        NVARCHAR(500),
+    PRIMARY KEY ("FcCode", "FixCode")
+)
+
+@@
+-- @stmt 新框架 06_snapshot_tables.sql #46
+COMMENT ON TABLE "MTC_CA_BOOT_FIX" IS '期初承接数据的修正记录（防止重复修正；重新承接时清空并按新代码登记）'
+
+@@
+-- @stmt 新框架 06_snapshot_tables.sql #47
+CREATE COLUMN TABLE "MTC_CA_OPEN_MIX" (
+    "FcCode"     NVARCHAR(10)   NOT NULL,       -- 要修正期初构成的账期
+    "SrcRunId"   BIGINT         NOT NULL,       -- 上期的模拟运行（构成取它）
+    "PrevRunId"  BIGINT,                        -- 设置时上期取期初的正式运行（数量、金额仍取它）
+    "Reason"     NVARCHAR(500),
+    "UserCode"   NVARCHAR(50),
+    "SetTime"    TIMESTAMP,
+    "Msg"        NVARCHAR(1000),
+    PRIMARY KEY ("FcCode")
+)
+
+@@
+-- @stmt 新框架 06_snapshot_tables.sql #47 补齐 MTC_CA_OPEN_MIX 缺少的列
+DO BEGIN
+    DECLARE n INT;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX' AND COLUMN_NAME = 'FcCode';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX" ADD ("FcCode" NVARCHAR(10))'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX' AND COLUMN_NAME = 'SrcRunId';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX" ADD ("SrcRunId" BIGINT)'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX' AND COLUMN_NAME = 'PrevRunId';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX" ADD ("PrevRunId" BIGINT)'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX' AND COLUMN_NAME = 'Reason';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX" ADD ("Reason" NVARCHAR(500))'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX' AND COLUMN_NAME = 'UserCode';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX" ADD ("UserCode" NVARCHAR(50))'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX' AND COLUMN_NAME = 'SetTime';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX" ADD ("SetTime" TIMESTAMP)'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX' AND COLUMN_NAME = 'Msg';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX" ADD ("Msg" NVARCHAR(1000))'; END IF;
+END
+
+@@
+-- @stmt 新框架 06_snapshot_tables.sql #48
+COMMENT ON TABLE "MTC_CA_OPEN_MIX" IS '期初构成修正：该账期取期初时，四项比例改取上期指定模拟运行的期末构成（数量、金额不变）'
+
+@@
+-- @stmt 新框架 06_snapshot_tables.sql #49
+CREATE COLUMN TABLE "MTC_CA_OPEN_MIX_ITEM" (
+    "FcCode"     NVARCHAR(10)   NOT NULL,
+    "ItemCode"   NVARCHAR(50)   NOT NULL,
+    "Qty"        DECIMAL(19,6)  NOT NULL DEFAULT 0,
+    "Mat"        DECIMAL(19,6)  NOT NULL DEFAULT 0,
+    "Mfg"        DECIMAL(19,6)  NOT NULL DEFAULT 0,
+    "Lab"        DECIMAL(19,6)  NOT NULL DEFAULT 0,
+    "Sub"        DECIMAL(19,6)  NOT NULL DEFAULT 0,
+    PRIMARY KEY ("FcCode", "ItemCode")
+)
+
+@@
+-- @stmt 新框架 06_snapshot_tables.sql #49 补齐 MTC_CA_OPEN_MIX_ITEM 缺少的列
+DO BEGIN
+    DECLARE n INT;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX_ITEM' AND COLUMN_NAME = 'FcCode';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX_ITEM" ADD ("FcCode" NVARCHAR(10))'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX_ITEM' AND COLUMN_NAME = 'ItemCode';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX_ITEM" ADD ("ItemCode" NVARCHAR(50))'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX_ITEM' AND COLUMN_NAME = 'Qty';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX_ITEM" ADD ("Qty" DECIMAL(19,6) DEFAULT 0)'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX_ITEM' AND COLUMN_NAME = 'Mat';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX_ITEM" ADD ("Mat" DECIMAL(19,6) DEFAULT 0)'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX_ITEM' AND COLUMN_NAME = 'Mfg';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX_ITEM" ADD ("Mfg" DECIMAL(19,6) DEFAULT 0)'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX_ITEM' AND COLUMN_NAME = 'Lab';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX_ITEM" ADD ("Lab" DECIMAL(19,6) DEFAULT 0)'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX_ITEM' AND COLUMN_NAME = 'Sub';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX_ITEM" ADD ("Sub" DECIMAL(19,6) DEFAULT 0)'; END IF;
+END
+
+@@
+-- @stmt 新框架 06_snapshot_tables.sql #50
+COMMENT ON TABLE "MTC_CA_OPEN_MIX_ITEM" IS '期初构成修正：设置时从模拟运行复制的物料期末四项（模拟结果以后被清理也不影响）'
+
+@@
+-- @stmt 新框架 06_snapshot_tables.sql #51
+CREATE COLUMN TABLE "MTC_CA_OPEN_MIX_OM" (
+    "FcCode"     NVARCHAR(10)   NOT NULL,
+    "OrderType"  NVARCHAR(20)   NOT NULL,
+    "OrderEntry" INTEGER        NOT NULL,
+    "ItemCode"   NVARCHAR(50)   NOT NULL,
+    "IssMat" DECIMAL(19,6) NOT NULL DEFAULT 0, "IssMfg" DECIMAL(19,6) NOT NULL DEFAULT 0,
+    "IssLab" DECIMAL(19,6) NOT NULL DEFAULT 0, "IssSub" DECIMAL(19,6) NOT NULL DEFAULT 0,
+    "CarMat" DECIMAL(19,6) NOT NULL DEFAULT 0, "CarMfg" DECIMAL(19,6) NOT NULL DEFAULT 0,
+    "CarLab" DECIMAL(19,6) NOT NULL DEFAULT 0, "CarSub" DECIMAL(19,6) NOT NULL DEFAULT 0,
+    PRIMARY KEY ("FcCode", "OrderType", "OrderEntry", "ItemCode")
+)
+
+@@
+-- @stmt 新框架 06_snapshot_tables.sql #51 补齐 MTC_CA_OPEN_MIX_OM 缺少的列
+DO BEGIN
+    DECLARE n INT;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX_OM' AND COLUMN_NAME = 'FcCode';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX_OM" ADD ("FcCode" NVARCHAR(10))'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX_OM' AND COLUMN_NAME = 'OrderType';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX_OM" ADD ("OrderType" NVARCHAR(20))'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX_OM' AND COLUMN_NAME = 'OrderEntry';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX_OM" ADD ("OrderEntry" INTEGER)'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX_OM' AND COLUMN_NAME = 'ItemCode';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX_OM" ADD ("ItemCode" NVARCHAR(50))'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX_OM' AND COLUMN_NAME = 'IssMat';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX_OM" ADD ("IssMat" DECIMAL(19,6) DEFAULT 0, "IssMfg" DECIMAL(19,6) DEFAULT 0)'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX_OM' AND COLUMN_NAME = 'IssLab';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX_OM" ADD ("IssLab" DECIMAL(19,6) DEFAULT 0, "IssSub" DECIMAL(19,6) DEFAULT 0)'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX_OM' AND COLUMN_NAME = 'CarMat';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX_OM" ADD ("CarMat" DECIMAL(19,6) DEFAULT 0, "CarMfg" DECIMAL(19,6) DEFAULT 0)'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_OPEN_MIX_OM' AND COLUMN_NAME = 'CarLab';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_OPEN_MIX_OM" ADD ("CarLab" DECIMAL(19,6) DEFAULT 0, "CarSub" DECIMAL(19,6) DEFAULT 0)'; END IF;
+END
+
+@@
+-- @stmt 新框架 06_snapshot_tables.sql #52
+COMMENT ON TABLE "MTC_CA_OPEN_MIX_OM" IS '期初构成修正：设置时从模拟运行复制的订单 × 材料累计领料 / 累计结转四项（口径同 P20_OPEN）'
+
+@@
 -- @stmt 新框架 07_snapshot_procs.sql #1
 -- =====================================================================
 -- 新成本框架 第 1 期：P20 输入快照（设计稿 3.4、4）
@@ -20183,13 +20322,14 @@ END
 -- 期初：上期 = 承接账期（BOOTSTRAP_FC）时取 MTC_CA_BOOT_*；否则取上期新框架最近一次成功的正式运行结果（2026-10-18 实现）。
 -- 取不到时不报错，由 PRE-16 阻断。模拟运行同样取上期正式结果。
 -- 上期正式结果重算后，本期要重新计算（期初在取快照时复制，不随上期变化）。
+-- 上期已结账但构成有误时，可用 MTC_CA_OPEN_MIX 指定上期模拟运行，四项按它的比例拆分（09_bootstrap.sql MTC_CA_P_OPEN_MIX_SET，2026-11-23）。
 CREATE OR REPLACE PROCEDURE "MTC_CA_P20_OPEN" (IN RunId BIGINT, OUT RowCnt BIGINT, OUT Msg NVARCHAR(500))
 LANGUAGE SQLSCRIPT AS
 BEGIN
     DECLARE fc NVARCHAR(10); DECLARE rt NVARCHAR(1); DECLARE scen NVARCHAR(30); DECLARE d0 DATE; DECLARE d1 DATE;
     DECLARE prev NVARCHAR(10); DECLARE boot NVARCHAR(10);
     DECLARE prevRun BIGINT;
-    DECLARE n BIGINT;
+    DECLARE n BIGINT; DECLARE nMixI BIGINT; DECLARE nMixO BIGINT; DECLARE mixRun BIGINT;
     CALL "MTC_CA_P_RUN_CTX"(:RunId, fc, rt, scen, d0, d1);
     SELECT MAX("Code") INTO prev FROM "OFPR" WHERE "Code" < :fc;
     boot := "MTC_CA_F_PARAM"('BOOTSTRAP_FC', :fc);
@@ -20273,6 +20413,49 @@ BEGIN
               JOIN "MTC_CA_R_ORDER" T1 ON T1."RunId" = :prevRun AND T1."OrderType" = T0."OrderType" AND T1."OrderEntry" = T0."OrderEntry"
              WHERE T0."RunId" = :RunId;
             Msg := '期初取自上期 ' || :prev || ' 正式运行 #' || :prevRun;
+
+            -- 期初构成修正（MTC_CA_OPEN_MIX，用户 2026-11-23）：上期已结账、构成有误时，四项改按上期模拟运行的比例拆分；
+            -- 数量、金额仍是上期正式结果。制造、人工、委外四舍五入到分，材料 = 合计 − 其余三项；模拟里没有或合计为 0 的不动
+            SELECT COUNT(*) INTO n FROM "MTC_CA_OPEN_MIX" WHERE "FcCode" = :fc;
+            IF :n > 0 THEN
+                UPDATE T0 SET T0."MfgAmt" = ROUND(T0."Amount" * X."Mfg" / (X."Mat" + X."Mfg" + X."Lab" + X."Sub"), 2),
+                              T0."LabAmt" = ROUND(T0."Amount" * X."Lab" / (X."Mat" + X."Mfg" + X."Lab" + X."Sub"), 2),
+                              T0."SubAmt" = ROUND(T0."Amount" * X."Sub" / (X."Mat" + X."Mfg" + X."Lab" + X."Sub"), 2),
+                              T0."MatAmt" = T0."Amount" - ROUND(T0."Amount" * X."Mfg" / (X."Mat" + X."Mfg" + X."Lab" + X."Sub"), 2)
+                                                        - ROUND(T0."Amount" * X."Lab" / (X."Mat" + X."Mfg" + X."Lab" + X."Sub"), 2)
+                                                        - ROUND(T0."Amount" * X."Sub" / (X."Mat" + X."Mfg" + X."Lab" + X."Sub"), 2),
+                              T0."Src" = 'PREVMIX'
+                  FROM "MTC_CA_S_OPEN" T0
+                  JOIN "MTC_CA_OPEN_MIX_ITEM" X ON X."FcCode" = :fc AND X."ItemCode" = T0."ItemCode"
+                 WHERE T0."RunId" = :RunId AND ABS(X."Mat" + X."Mfg" + X."Lab" + X."Sub") >= 0.005;
+                nMixI := ::ROWCOUNT;
+                -- 订单 × 材料：累计领料、累计结转各按自己的比例（SET 右边取更新前的值）
+                UPDATE T0 SET T0."CumIssueMfg" = ROUND((T0."CumIssueMat" + T0."CumIssueMfg" + T0."CumIssueLab" + T0."CumIssueSub") * X."IssMfg" / (X."IssMat" + X."IssMfg" + X."IssLab" + X."IssSub"), 2),
+                              T0."CumIssueLab" = ROUND((T0."CumIssueMat" + T0."CumIssueMfg" + T0."CumIssueLab" + T0."CumIssueSub") * X."IssLab" / (X."IssMat" + X."IssMfg" + X."IssLab" + X."IssSub"), 2),
+                              T0."CumIssueSub" = ROUND((T0."CumIssueMat" + T0."CumIssueMfg" + T0."CumIssueLab" + T0."CumIssueSub") * X."IssSub" / (X."IssMat" + X."IssMfg" + X."IssLab" + X."IssSub"), 2),
+                              T0."CumIssueMat" = (T0."CumIssueMat" + T0."CumIssueMfg" + T0."CumIssueLab" + T0."CumIssueSub")
+                                               - ROUND((T0."CumIssueMat" + T0."CumIssueMfg" + T0."CumIssueLab" + T0."CumIssueSub") * X."IssMfg" / (X."IssMat" + X."IssMfg" + X."IssLab" + X."IssSub"), 2)
+                                               - ROUND((T0."CumIssueMat" + T0."CumIssueMfg" + T0."CumIssueLab" + T0."CumIssueSub") * X."IssLab" / (X."IssMat" + X."IssMfg" + X."IssLab" + X."IssSub"), 2)
+                                               - ROUND((T0."CumIssueMat" + T0."CumIssueMfg" + T0."CumIssueLab" + T0."CumIssueSub") * X."IssSub" / (X."IssMat" + X."IssMfg" + X."IssLab" + X."IssSub"), 2),
+                              T0."Src" = 'PREVMIX'
+                  FROM "MTC_CA_S_ORDER_OPEN" T0
+                  JOIN "MTC_CA_OPEN_MIX_OM" X ON X."FcCode" = :fc AND X."OrderType" = T0."OrderType" AND X."OrderEntry" = T0."OrderEntry" AND X."ItemCode" = T0."ItemCode"
+                 WHERE T0."RunId" = :RunId AND ABS(X."IssMat" + X."IssMfg" + X."IssLab" + X."IssSub") >= 0.005;
+                nMixO := ::ROWCOUNT;
+                UPDATE T0 SET T0."CumCarriedMfg" = ROUND((T0."CumCarriedMat" + T0."CumCarriedMfg" + T0."CumCarriedLab" + T0."CumCarriedSub") * X."CarMfg" / (X."CarMat" + X."CarMfg" + X."CarLab" + X."CarSub"), 2),
+                              T0."CumCarriedLab" = ROUND((T0."CumCarriedMat" + T0."CumCarriedMfg" + T0."CumCarriedLab" + T0."CumCarriedSub") * X."CarLab" / (X."CarMat" + X."CarMfg" + X."CarLab" + X."CarSub"), 2),
+                              T0."CumCarriedSub" = ROUND((T0."CumCarriedMat" + T0."CumCarriedMfg" + T0."CumCarriedLab" + T0."CumCarriedSub") * X."CarSub" / (X."CarMat" + X."CarMfg" + X."CarLab" + X."CarSub"), 2),
+                              T0."CumCarriedMat" = (T0."CumCarriedMat" + T0."CumCarriedMfg" + T0."CumCarriedLab" + T0."CumCarriedSub")
+                                                 - ROUND((T0."CumCarriedMat" + T0."CumCarriedMfg" + T0."CumCarriedLab" + T0."CumCarriedSub") * X."CarMfg" / (X."CarMat" + X."CarMfg" + X."CarLab" + X."CarSub"), 2)
+                                                 - ROUND((T0."CumCarriedMat" + T0."CumCarriedMfg" + T0."CumCarriedLab" + T0."CumCarriedSub") * X."CarLab" / (X."CarMat" + X."CarMfg" + X."CarLab" + X."CarSub"), 2)
+                                                 - ROUND((T0."CumCarriedMat" + T0."CumCarriedMfg" + T0."CumCarriedLab" + T0."CumCarriedSub") * X."CarSub" / (X."CarMat" + X."CarMfg" + X."CarLab" + X."CarSub"), 2),
+                              T0."Src" = 'PREVMIX'
+                  FROM "MTC_CA_S_ORDER_OPEN" T0
+                  JOIN "MTC_CA_OPEN_MIX_OM" X ON X."FcCode" = :fc AND X."OrderType" = T0."OrderType" AND X."OrderEntry" = T0."OrderEntry" AND X."ItemCode" = T0."ItemCode"
+                 WHERE T0."RunId" = :RunId AND ABS(X."CarMat" + X."CarMfg" + X."CarLab" + X."CarSub") >= 0.005;
+                SELECT MAX("SrcRunId") INTO mixRun FROM "MTC_CA_OPEN_MIX" WHERE "FcCode" = :fc;
+                Msg := :Msg || '；构成按模拟运行 #' || :mixRun || ' 修正（物料 ' || :nMixI || ' 个，订单 × 材料累计领料 ' || :nMixO || ' 行）';
+            END IF;
         END IF;
     END IF;
 END
@@ -20954,12 +21137,14 @@ END
 
 @@
 -- @stmt 新框架 08_precheck.sql #4
--- 发出商品（P71 和 PRE-27 共用；放在这里是因为 08 比 16 先部署）
--- 截至某日（含）已交货未开票的交货 / 独立退货行（口径同 CO6103），P71 用它取期末和期初（上期末）两份（用户 2026-10-15 对账列示期初 / 本期 / 期末）
-CREATE OR REPLACE FUNCTION "MTC_CA_F_GOODS_OPEN" (IN d DATE)
+-- 截至某日（含）已交货未开票的交货 / 独立退货行（口径同 CO6103），不限物料类型（用户 2026-12-01：AR01 / AR02 应收暂估要含非库存物料行）。
+-- 只按单据日期截止：开票、退货、取消单都只算日期 ≤ d 的，不看 LineStatus / OpenQty，所以期末之后才开票、关闭的行照样算未清
+-- （12 月初开了 11 月交货的发票，再算 11 月时这张交货仍按 11 月末未开票计提）。InvntItem = OITM.InvntItem。
+-- 发出商品 F_GOODS_OPEN 在它上面只取库存物料；P72 应收暂估取全部行
+CREATE OR REPLACE FUNCTION "MTC_CA_F_SALES_OPEN" (IN d DATE)
 RETURNS TABLE ("ObjType" NVARCHAR(20), "DocEntry" INTEGER, "LineNum" INTEGER, "DocDate" DATE, "CardCode" NVARCHAR(50),
                "CustType" NVARCHAR(20), "IsSample" NVARCHAR(1), "ItemCode" NVARCHAR(50),
-               "DocQty" DECIMAL(19,6), "InvQty" DECIMAL(19,6), "RetQty" DECIMAL(19,6), "OpenQty" DECIMAL(19,6))
+               "DocQty" DECIMAL(19,6), "InvQty" DECIMAL(19,6), "RetQty" DECIMAL(19,6), "OpenQty" DECIMAL(19,6), "InvntItem" NVARCHAR(1))
 LANGUAGE SQLSCRIPT READS SQL DATA AS
 BEGIN
     DECLARE smpSt NVARCHAR(500);
@@ -21010,9 +21195,10 @@ BEGIN
     SELECT S."ObjType", S."DocEntry", S."LineNum", S."DocDate", S."CardCode",
            T."CustType", CASE WHEN LOCATE(:smpSt, ',' || T."BusiType" || ',') > 0 THEN 'Y' ELSE 'N' END AS "IsSample", S."ItemCode",
            S."Sign" * S."Quantity" AS "DocQty", IFNULL(N1."Qty", 0) AS "InvQty", IFNULL(N2."Qty", 0) AS "RetQty",
-           S."Sign" * (S."Quantity" - IFNULL(N1."Qty", 0) - IFNULL(N2."Qty", 0)) AS "OpenQty"
+           S."Sign" * (S."Quantity" - IFNULL(N1."Qty", 0) - IFNULL(N2."Qty", 0)) AS "OpenQty",
+           CAST(IFNULL(I."InvntItem", 'N') AS NVARCHAR(1)) AS "InvntItem"
       FROM :src S
-      JOIN "OITM" I ON I."ItemCode" = S."ItemCode" AND I."InvntItem" = 'Y'
+      LEFT JOIN "OITM" I ON I."ItemCode" = S."ItemCode"
       LEFT JOIN :salType T ON T."Name" = S."U_SalOrdType"
       LEFT JOIN :nxt N1 ON N1."K" = 'INV' AND TO_NVARCHAR(N1."BaseType") = S."ObjType" AND N1."BaseEntry" = S."DocEntry" AND N1."BaseLine" = S."LineNum"
       LEFT JOIN :nxt N2 ON N2."K" = 'RET' AND TO_NVARCHAR(N2."BaseType") = S."ObjType" AND N2."BaseEntry" = S."DocEntry" AND N2."BaseLine" = S."LineNum"
@@ -21021,6 +21207,22 @@ END
 
 @@
 -- @stmt 新框架 08_precheck.sql #5
+-- 发出商品（P71 和 PRE-27 共用；放在这里是因为 08 比 16 先部署）
+-- 截至某日（含）已交货未开票的库存物料交货 / 独立退货行（口径同 CO6103），P71 用它取期末和期初（上期末）两份（用户 2026-10-15 对账列示期初 / 本期 / 期末）
+-- 2026-12-01 改为在 F_SALES_OPEN 上只取库存物料，结果不变
+CREATE OR REPLACE FUNCTION "MTC_CA_F_GOODS_OPEN" (IN d DATE)
+RETURNS TABLE ("ObjType" NVARCHAR(20), "DocEntry" INTEGER, "LineNum" INTEGER, "DocDate" DATE, "CardCode" NVARCHAR(50),
+               "CustType" NVARCHAR(20), "IsSample" NVARCHAR(1), "ItemCode" NVARCHAR(50),
+               "DocQty" DECIMAL(19,6), "InvQty" DECIMAL(19,6), "RetQty" DECIMAL(19,6), "OpenQty" DECIMAL(19,6))
+LANGUAGE SQLSCRIPT READS SQL DATA AS
+BEGIN
+    RETURN SELECT "ObjType", "DocEntry", "LineNum", "DocDate", "CardCode", "CustType", "IsSample", "ItemCode",
+                  "DocQty", "InvQty", "RetQty", "OpenQty"
+             FROM "MTC_CA_F_SALES_OPEN"(:d) WHERE "InvntItem" = 'Y';
+END
+
+@@
+-- @stmt 新框架 08_precheck.sql #6
 -- 截至某日（含）交货 / 独立退货行的后续消耗：开票（INV 应收发票、RIN 应收贷项）、基于交货的退货（RET），取消单数量反号、经原单找到交货 / 退货行。
 -- Qty 与原行 DocQty 同号（交货的开票、退货为正，独立退货的贷项为负），所以 原行未清数量 = DocQty − SUM(Qty)，与 F_GOODS_OPEN 一致。
 -- P71 用它算 DN03 转出金额、尾差和发出商品余额（用户 2026-10-15：分次开票的尾差在全部消耗完时清掉）
@@ -21063,7 +21265,7 @@ BEGIN
 END
 
 @@
--- @stmt 新框架 08_precheck.sql #6
+-- @stmt 新框架 08_precheck.sql #7
 CREATE OR REPLACE PROCEDURE "MTC_CA_P10_PRECHECK" (IN RunId BIGINT, OUT BlockCnt INT)
 LANGUAGE SQLSCRIPT AS
 BEGIN
@@ -21420,6 +21622,7 @@ BEGIN
     -- PRE-27 销售单据没有客户类型（U_SalOrdType 在 @MTC_SALORDTYPE 中找不到，或 U_CustType 不是参数 CUST_DOM / CUST_EXP，默认 国内客户 / 国外客户）：
     --        DN03 取不到 6401 科目、AR03/AR04 不计提、样品 DN02/DN04 不生成（用户 2026-10-15 阻断）。
     --        范围：本期交货 / 退货 / 应收发票 / 贷项的库存物料行，以及截至期末仍未开票的交货 / 独立退货行
+    --        （2026-12-01 未开票行含非库存物料：AR01 / AR02 应收暂估同样按客户类型分国内 / 国外）
     st27 = SELECT "Name", MAX("U_CustType") AS "CustType" FROM "@MTC_SALORDTYPE" GROUP BY "Name";
     doc27 = SELECT '15' AS "ObjType", M."DocNum", M."DocEntry", M."U_SalOrdType", TO_DATE(M."DocDate") AS "DocDate"
               FROM "ODLN" M WHERE M."CANCELED" <> 'C'
@@ -21430,7 +21633,7 @@ BEGIN
             UNION SELECT '16', D."DocEntry" FROM "RDN1" D JOIN "OITM" I ON I."ItemCode" = D."ItemCode" AND I."InvntItem" = 'Y'
             UNION SELECT '13', D."DocEntry" FROM "INV1" D JOIN "OITM" I ON I."ItemCode" = D."ItemCode" AND I."InvntItem" = 'Y'
             UNION SELECT '14', D."DocEntry" FROM "RIN1" D JOIN "OITM" I ON I."ItemCode" = D."ItemCode" AND I."InvntItem" = 'Y';
-    open27 = SELECT DISTINCT "ObjType", "DocEntry" FROM "MTC_CA_F_GOODS_OPEN"(:d1);
+    open27 = SELECT DISTINCT "ObjType", "DocEntry" FROM "MTC_CA_F_SALES_OPEN"(:d1);
     t27 = SELECT D."ObjType" || '-DocNum ' || D."DocNum" AS "KeyCode",
                  '销售订单类型 ' || IFNULL(D."U_SalOrdType", '空')
                  || CASE WHEN T."Name" IS NULL THEN ' 在 @MTC_SALORDTYPE 中没有' ELSE ' 的客户类型为 ' || IFNULL(T."CustType", '空') END
@@ -21525,6 +21728,64 @@ BEGIN
              AND TO_DATE(I."DocDate") NOT BETWEEN :d0 AND :d1;
     CALL "MTC_CA_P_CHECK_PUT"(:RunId, 'PRE-31', :t31, NULL);
 
+    -- PRE-32 交货 / 退货行手工关闭（用户 2026-12-01，只警告）：B1 里行已关闭（LineStatus = C），但按开票、退货算到今天仍有未清数量，
+    --   也就是没开票、没退货就被关掉了（含整张单据关闭）。发出商品、AR01–AR04 不看行状态，只按单据日期截止，这类行会一直被计提、
+    --   140601 一直挂账。用户说明不会出现。只列交货日期在本期末及以前的行（已进入本期计提范围的）
+    t32 = SELECT O."ObjType" || '-DocNum ' || TO_NVARCHAR(IFNULL(D."DocNum", R."DocNum")) || '-LineNum ' || TO_NVARCHAR(O."LineNum") AS "KeyCode",
+                 CASE O."ObjType" WHEN '15' THEN '交货' ELSE '销售退货' END || '行已关闭（' || TO_NVARCHAR(O."DocDate", 'YYYY-MM-DD') || '），物料 '
+                 || IFNULL(O."ItemCode", '') || '，数量 ' || TO_NVARCHAR(ROUND(O."DocQty", 4)) || '，已开票 ' || TO_NVARCHAR(ROUND(O."InvQty", 4))
+                 || '，已退货 ' || TO_NVARCHAR(ROUND(O."RetQty", 4)) || '，仍未清 ' || TO_NVARCHAR(ROUND(O."OpenQty", 4))
+                 || '：没开票、没退货就关闭了，发出商品和应收 / 成本暂估会一直计提这一行' AS "Info"
+            FROM "MTC_CA_F_SALES_OPEN"(CURRENT_DATE) O
+            LEFT JOIN "DLN1" DL ON O."ObjType" = '15' AND DL."DocEntry" = O."DocEntry" AND DL."LineNum" = O."LineNum"
+            LEFT JOIN "ODLN" D ON O."ObjType" = '15' AND D."DocEntry" = O."DocEntry"
+            LEFT JOIN "RDN1" RL ON O."ObjType" = '16' AND RL."DocEntry" = O."DocEntry" AND RL."LineNum" = O."LineNum"
+            LEFT JOIN "ORDN" R ON O."ObjType" = '16' AND R."DocEntry" = O."DocEntry"
+           WHERE O."DocDate" <= :d1 AND IFNULL(DL."LineStatus", RL."LineStatus") = 'C'
+             -- 有退货请求的交货行由 PRE-33 报（经退货请求退货后 B1 关闭交货行，新框架没认这种退货）
+             AND NOT EXISTS (SELECT 1 FROM "ORRR" QH JOIN "RRR1" QL ON QL."DocEntry" = QH."DocEntry"
+                              WHERE O."ObjType" = '15' AND QH."CANCELED" = 'N' AND QL."BaseType" = 15
+                                AND QL."BaseEntry" = O."DocEntry" AND QL."BaseLine" = O."LineNum");
+    CALL "MTC_CA_P_CHECK_PUT"(:RunId, 'PRE-32', :t32, NULL);
+
+    -- PRE-33 退货请求（用户 2026-12-01，只警告）：业务会用 退货请求（ORRR，基于交货）→ 销售退货（ORDN，行 BaseType = 234000031）。
+    --   发出商品、AR01–AR04 只认基于交货的退货（BaseType = 15），经退货请求的退货不冲减原交货，所以：
+    --   ① 截至期末退货请求未清（货还没退回）：原交货仍按未清计提，这是对的，列出来提醒；
+    --   ② 截至期末已经经退货请求做了销售退货：原交货行仍按未清计提，退货行当成独立退货（负数）计提，两行一直挂着，
+    --      成本上退货按 U_Base* 找原交货（没有时按维护价 / 加权价，PRE-04），和原交货成本可能不一致。
+    --   只看截至期末仍在计提范围（F_SALES_OPEN）的行；退货请求、退货的取消按当前状态判断
+    so33 = SELECT "ObjType", "DocEntry", "LineNum" FROM "MTC_CA_F_SALES_OPEN"(:d1);
+    rq33 = SELECT QH."DocNum" AS "ReqNum", QL."DocEntry" AS "ReqEntry", QL."LineNum" AS "ReqLine", QL."BaseEntry" AS "DlnEntry", QL."BaseLine" AS "DlnLine",
+                  QL."ItemCode", QL."Quantity" AS "ReqQty", QL."LineStatus", TO_DATE(QH."DocDate") AS "ReqDate"
+             FROM "ORRR" QH JOIN "RRR1" QL ON QL."DocEntry" = QH."DocEntry"
+            WHERE QH."CANCELED" = 'N' AND QL."BaseType" = 15 AND QH."DocDate" <= :d1;
+    rt33 = SELECT RH."DocNum" AS "RetNum", RL."DocEntry" AS "RetEntry", RL."LineNum" AS "RetLine", RL."BaseEntry" AS "ReqEntry", RL."BaseLine" AS "ReqLine",
+                  RL."Quantity" AS "Qty", TO_DATE(RH."DocDate") AS "RetDate"
+             FROM "ORDN" RH JOIN "RDN1" RL ON RL."DocEntry" = RH."DocEntry"
+            WHERE RH."CANCELED" = 'N' AND RL."BaseType" = 234000031;
+    t33 = SELECT '15-DocNum ' || TO_NVARCHAR(D."DocNum") || '-LineNum ' || TO_NVARCHAR(Q."DlnLine") AS "KeyCode",
+                 '退货请求 DocNum ' || TO_NVARCHAR(Q."ReqNum") || '（' || TO_NVARCHAR(Q."ReqDate", 'YYYY-MM-DD') || '）物料 ' || IFNULL(Q."ItemCode", '')
+                 || ' 申请退 ' || TO_NVARCHAR(ROUND(Q."ReqQty", 4)) || '，截至期末已退 ' || TO_NVARCHAR(ROUND(IFNULL(R."Qty1", 0), 4))
+                 || '：退货请求未清，货还没退回，原交货仍按未清计提（发出商品、AR01–AR04）' AS "Info"
+            FROM :rq33 Q
+            JOIN "ODLN" D ON D."DocEntry" = Q."DlnEntry"
+            LEFT JOIN (SELECT "ReqEntry", "ReqLine", SUM(CASE WHEN "RetDate" <= :d1 THEN "Qty" ELSE 0 END) AS "Qty1", SUM("Qty") AS "QtyAll"
+                         FROM :rt33 GROUP BY "ReqEntry", "ReqLine") R ON R."ReqEntry" = Q."ReqEntry" AND R."ReqLine" = Q."ReqLine"
+           WHERE Q."ReqQty" - IFNULL(R."Qty1", 0) > 0.000001
+             AND (Q."LineStatus" = 'O' OR IFNULL(R."QtyAll", 0) > IFNULL(R."Qty1", 0))
+             AND EXISTS (SELECT 1 FROM :so33 S WHERE S."ObjType" = '15' AND S."DocEntry" = Q."DlnEntry" AND S."LineNum" = Q."DlnLine")
+          UNION ALL
+          SELECT '16-DocNum ' || TO_NVARCHAR(T."RetNum") || '-LineNum ' || TO_NVARCHAR(T."RetLine"),
+                 '销售退货（' || TO_NVARCHAR(T."RetDate", 'YYYY-MM-DD') || '）基于退货请求 DocNum ' || TO_NVARCHAR(Q."ReqNum") || '，原交货 15-DocNum '
+                 || TO_NVARCHAR(D."DocNum") || '-LineNum ' || TO_NVARCHAR(Q."DlnLine") || '，物料 ' || IFNULL(Q."ItemCode", '') || '，退 ' || TO_NVARCHAR(ROUND(T."Qty", 4))
+                 || '：没有冲减原交货，原交货仍按未清计提、这行按独立退货（负数）计提，两行一直挂着；退货成本按 U_Base* 找原交货，没有时按维护价 / 加权价'
+            FROM :rt33 T
+            JOIN :rq33 Q ON Q."ReqEntry" = T."ReqEntry" AND Q."ReqLine" = T."ReqLine"
+            JOIN "ODLN" D ON D."DocEntry" = Q."DlnEntry"
+           WHERE T."RetDate" <= :d1
+             AND EXISTS (SELECT 1 FROM :so33 S WHERE S."ObjType" = '16' AND S."DocEntry" = T."RetEntry" AND S."LineNum" = T."RetLine");
+    CALL "MTC_CA_P_CHECK_PUT"(:RunId, 'PRE-33', :t33, NULL);
+
     SELECT COUNT(*) INTO BlockCnt FROM "MTC_CA_R_CHECK" WHERE "RunId" = :RunId AND "Stage" = 'PRE' AND "Result" = 'FAIL';
 END
 
@@ -21556,7 +21817,7 @@ SELECT "FcCode", '在产品>累计领料', "OrderType", "OrderEntry", "ItemCode"
 -- 料工费比例（承接 MTC_CA_P_BOOTSTRAP 和历史回填 MTC_CA_P_LEGACY_LOAD 共用；2026-11-02 从 P_BOOTSTRAP 原样抽出，口径不变）
 -- 一行 = 一个产品截至 FcCode 的料工费比例（四项合计 1），没有完工记录的物料不在结果里（调用方按 100% 材料处理）
 -- 料工费比例（用户 2026-10-18）：每个产品取旧 0321_OWOR_SUM 截至 FcCode、最近一个有完工（IgnQty > 0）的账期，
--- 本期完工成本 1Material / 2ManExp（制造）/ 3LabAmount（人工）/ 4WWExp（委外）。不用返工单（REWORK_WORTYPES，默认 30，领料和产出是同一物料）；
+-- 本期完工成本 1Material / 3LabAmount（制造，CostCode 30）/ 2ManExp（人工，CostCode 40）/ 4WWExp（委外）；旧字段名与内容相反（用户 2026-11-23 指出，原来取反了）。不用返工单（REWORK_WORTYPES，默认 30，领料和产出是同一物料）；
 -- 四项有负数或合计 ≤ 0 的账期跳过，往前找。
 -- 旧框架把领用的半成品成本整个记在 1Material，新框架四项随物料逐级传递，所以 1Material 再按订单累计领料的金额构成
 -- 拆到各领用材料，按材料自己的比例（下层先算）展开；采购件、没有完工记录或还没算出比例的材料按 100% 材料。
@@ -21569,8 +21830,8 @@ BEGIN
     DECLARE rwWt NVARCHAR(200);
     rwWt := IFNULL("MTC_CA_F_PARAM"('REWORK_WORTYPES', :FcCode), ',30,');   -- 返工单的订单类型（参数，2026-10-27）
     cand = SELECT "ItemCode", "FcCode" AS "RatioFc", MAX("iLevel") AS "Lv",
-                  SUM(IFNULL("1Material", 0)) AS "M", SUM(IFNULL("2ManExp", 0)) AS "F",
-                  SUM(IFNULL("3LabAmount", 0)) AS "L", SUM(IFNULL("4WWExp", 0)) AS "S"
+                  SUM(IFNULL("1Material", 0)) AS "M", SUM(IFNULL("3LabAmount", 0)) AS "F",
+                  SUM(IFNULL("2ManExp", 0)) AS "L", SUM(IFNULL("4WWExp", 0)) AS "S"
              FROM "MTC_COST_0321_OWOR_SUM"
             WHERE "FcCode" <= :FcCode AND LOCATE(:rwWt, ',' || IFNULL("WorType", '') || ',') = 0 AND IFNULL("IgnQty", 0) > 0 AND "ItemCode" IS NOT NULL
             GROUP BY "ItemCode", "FcCode"
@@ -21665,6 +21926,10 @@ BEGIN
     DELETE FROM "MTC_CA_BOOT_ORDER" WHERE "FcCode" = :FcCode;
     DELETE FROM "MTC_CA_BOOT_ORDER_MAT" WHERE "FcCode" = :FcCode;
     DELETE FROM "MTC_CA_BOOT_RATIO" WHERE "FcCode" = :FcCode;
+    -- 制造 / 人工已按改正后的口径算（3LabAmount = 制造、2ManExp = 人工，2026-11-23），登记后 MTC_CA_P_BOOT_FIX_MFGLAB 不会再对调
+    DELETE FROM "MTC_CA_BOOT_FIX" WHERE "FcCode" = :FcCode;
+    INSERT INTO "MTC_CA_BOOT_FIX" ("FcCode", "FixCode", "UserCode", "FixTime", "Msg")
+    VALUES (:FcCode, 'MFGLAB', CURRENT_USER, CURRENT_TIMESTAMP, '期初承接按改正后的制造 / 人工口径完成');
 
     -- 物料期末：先全部记材料，下面有料工费比例的再拆分
     -- 0301 每个物料按 MTC_COST_0101_COSTTYPE 每个成本类型一行，0302 回写期末数量时不分成本类型，各行数量相同；
@@ -21756,6 +22021,132 @@ BEGIN
            || :nRatio || ' 个物料），订单 ' || :nOrd || ' 张，订单 × 材料 ' || :nMat || ' 行；'
            || CASE WHEN :nDiff = 0 THEN '各项核对一致' ELSE :nDiff || ' 项需要核对，见 MTC_CA_V_BOOT_CHECK' END AS "Msg"
       FROM DUMMY;
+END
+
+@@
+-- @stmt 新框架 09_bootstrap.sql #4
+-- =====================================================================
+-- 承接数据制造 / 人工对调（用户 2026-11-23）：MTC_CA_P_LEGACY_RATIO 原来把旧 2ManExp（人工）当制造、3LabAmount（制造）当人工，
+-- 已执行的承接里 BOOT_RATIO 的 RMfg / RLab、BOOT_ITEM 的 MfgAmt / LabAmt 是对调的。比例算法里制造、人工完全对称，
+-- 对调两列 = 用改正后的代码重新承接，而且不重读旧表和 B1，数量、金额、材料、委外都不变。
+-- 起始账期已生成凭单时也允许（不过 MTC_CA_P_PERIOD_GUARD）：已结账那期的期初在取快照时已复制，改承接表不影响它的结果；
+-- 之后用 MTC_CA_P_OPEN_MIX_SET 修正下一期期初。BOOT_FIX 有 MFGLAB 时拒绝（已对调过，或承接是用改正后的代码做的）。
+-- CALL "MTC_CA_P_BOOT_FIX_MFGLAB"('2026-09', 'manager');
+-- =====================================================================
+CREATE OR REPLACE PROCEDURE "MTC_CA_P_BOOT_FIX_MFGLAB" (IN FcCode NVARCHAR(10), IN UserCode NVARCHAR(50))
+LANGUAGE SQLSCRIPT AS
+BEGIN
+    DECLARE n BIGINT; DECLARE nR BIGINT; DECLARE nI BIGINT;
+    SELECT COUNT(*) INTO n FROM "MTC_CA_BOOT_FIX" WHERE "FcCode" = IFNULL(:FcCode, '') AND "FixCode" = 'MFGLAB';
+    IF :n > 0 THEN
+        SELECT -1 AS "Code", IFNULL(:FcCode, '') || ' 的承接数据制造 / 人工已是正确口径（已对调过，或承接是用改正后的代码做的），不再对调' AS "Msg" FROM DUMMY;
+        RETURN;
+    END IF;
+    SELECT COUNT(*) INTO n FROM "MTC_CA_BOOT_RATIO" WHERE "FcCode" = IFNULL(:FcCode, '');
+    IF :n = 0 THEN
+        SELECT -1 AS "Code", IFNULL(:FcCode, '') || ' 没有期初承接比例（MTC_CA_BOOT_RATIO），不用对调' AS "Msg" FROM DUMMY;
+        RETURN;
+    END IF;
+    -- SET 右边取更新前的值，两列互换
+    UPDATE "MTC_CA_BOOT_RATIO" SET "RMfg" = "RLab", "RLab" = "RMfg" WHERE "FcCode" = :FcCode;
+    nR := ::ROWCOUNT;
+    UPDATE "MTC_CA_BOOT_ITEM" SET "MfgAmt" = "LabAmt", "LabAmt" = "MfgAmt" WHERE "FcCode" = :FcCode AND ("MfgAmt" <> 0 OR "LabAmt" <> 0);
+    nI := ::ROWCOUNT;
+    INSERT INTO "MTC_CA_BOOT_FIX" ("FcCode", "FixCode", "UserCode", "FixTime", "Msg")
+    VALUES (:FcCode, 'MFGLAB', :UserCode, CURRENT_TIMESTAMP, '制造 / 人工对调：比例 ' || :nR || ' 行，物料期初 ' || :nI || ' 行');
+    SELECT 0 AS "Code",
+           :FcCode || ' 承接数据制造 / 人工已对调：比例 ' || :nR || ' 个物料，物料期初 ' || :nI || ' 个（数量、金额不变）。'
+           || '已结账的账期不受影响；对它做一次模拟运行，再用 MTC_CA_P_OPEN_MIX_SET 修正下一期期初' AS "Msg"
+      FROM DUMMY;
+END
+
+@@
+-- @stmt 新框架 09_bootstrap.sql #5
+-- =====================================================================
+-- 期初构成修正（用户 2026-11-23）：上期已结账、不能重算，但它的期末四项构成有误（如承接制造 / 人工对调）时，
+-- 对上期做一次模拟运行（场景不设假设即可），本过程把模拟的期末构成复制到 MTC_CA_OPEN_MIX_ITEM / _OM；
+-- 本期取期初（P20_OPEN）时数量、金额仍取上期正式结果，四项按模拟结果的比例重新拆分。本期重新计算后生效。
+-- SrcRunId 传 NULL = 取消。本期已生成凭单时拒绝。数量或金额与上期正式结果不一致的物料数在返回信息里报出（构成照样按比例取）。
+-- CALL "MTC_CA_P_OPEN_MIX_SET"('2026-11', <10 月模拟运行号>, '承接制造 / 人工对调修正', 'manager');
+-- =====================================================================
+CREATE OR REPLACE PROCEDURE "MTC_CA_P_OPEN_MIX_SET" (IN FcCode NVARCHAR(10), IN SrcRunId BIGINT, IN Reason NVARCHAR(500), IN UserCode NVARCHAR(50))
+LANGUAGE SQLSCRIPT AS
+BEGIN
+    DECLARE prev NVARCHAR(10); DECLARE st NVARCHAR(10); DECLARE prevRun BIGINT;
+    DECLARE sFc NVARCHAR(10); DECLARE sRt NVARCHAR(1); DECLARE sSt NVARCHAR(10);
+    DECLARE nI BIGINT; DECLARE nO BIGINT; DECLARE nDiff BIGINT; DECLARE n BIGINT;
+    DECLARE msg NVARCHAR(1000);
+    SELECT COUNT(*) INTO n FROM "OFPR" WHERE "Code" = IFNULL(:FcCode, '');
+    IF :n = 0 THEN
+        SELECT -1 AS "Code", '账期不存在：' || IFNULL(:FcCode, '') AS "Msg" FROM DUMMY;
+        RETURN;
+    END IF;
+    SELECT MAX("Status") INTO st FROM "MTC_CA_PERIOD" WHERE "FcCode" = :FcCode;
+    IF IFNULL(:st, '') = 'POSTED' THEN
+        SELECT -1 AS "Code", :FcCode || ' 已生成凭单，不能再改期初' AS "Msg" FROM DUMMY;
+        RETURN;
+    END IF;
+    IF :SrcRunId IS NULL THEN
+        DELETE FROM "MTC_CA_OPEN_MIX" WHERE "FcCode" = :FcCode;
+        DELETE FROM "MTC_CA_OPEN_MIX_ITEM" WHERE "FcCode" = :FcCode;
+        DELETE FROM "MTC_CA_OPEN_MIX_OM" WHERE "FcCode" = :FcCode;
+        SELECT 0 AS "Code", :FcCode || ' 已取消期初构成修正，重新计算后期初按上期正式结果' AS "Msg" FROM DUMMY;
+        RETURN;
+    END IF;
+    SELECT MAX("Code") INTO prev FROM "OFPR" WHERE "Code" < :FcCode;
+    SELECT MAX("FcCode"), MAX("RunType"), MAX("Status") INTO sFc, sRt, sSt FROM "MTC_CA_RUN" WHERE "RunId" = :SrcRunId;
+    IF IFNULL(:sFc, '') <> IFNULL(:prev, '') OR IFNULL(:sRt, '') <> 'S' OR IFNULL(:sSt, '') <> 'OK' THEN
+        SELECT -1 AS "Code", '运行 #' || :SrcRunId || ' 不是上期 ' || IFNULL(:prev, '（无）') || ' 成功的模拟运行（账期 ' || IFNULL(:sFc, '?')
+                             || '，类型 ' || IFNULL(:sRt, '?') || '，状态 ' || IFNULL(:sSt, '?') || '）' AS "Msg" FROM DUMMY;
+        RETURN;
+    END IF;
+    -- 上期取期初的正式运行，规则同 P20_OPEN
+    SELECT MAX("PostRunId") INTO prevRun FROM "MTC_CA_PERIOD" WHERE "FcCode" = :prev AND "Status" = 'POSTED';
+    IF :prevRun IS NULL THEN
+        SELECT MAX("RunId") INTO prevRun FROM "MTC_CA_RUN" WHERE "FcCode" = :prev AND "RunType" = 'F' AND "Scenario" = '' AND "Status" = 'OK';
+    END IF;
+    IF :prevRun IS NULL THEN
+        SELECT -1 AS "Code", '上期 ' || :prev || ' 没有成功的正式运行，期初本来就取不到' AS "Msg" FROM DUMMY;
+        RETURN;
+    END IF;
+    SELECT COUNT(*) INTO n FROM "MTC_CA_R_ITEM" WHERE "RunId" = :SrcRunId;
+    IF :n = 0 THEN
+        SELECT -1 AS "Code", '模拟运行 #' || :SrcRunId || ' 的结果明细已被清理（同场景以后又成功模拟过），请重新模拟' AS "Msg" FROM DUMMY;
+        RETURN;
+    END IF;
+
+    DELETE FROM "MTC_CA_OPEN_MIX" WHERE "FcCode" = :FcCode;
+    DELETE FROM "MTC_CA_OPEN_MIX_ITEM" WHERE "FcCode" = :FcCode;
+    DELETE FROM "MTC_CA_OPEN_MIX_OM" WHERE "FcCode" = :FcCode;
+    INSERT INTO "MTC_CA_OPEN_MIX_ITEM" ("FcCode", "ItemCode", "Qty", "Mat", "Mfg", "Lab", "Sub")
+    SELECT :FcCode, "ItemCode", "EndQty", "EndMat", "EndMfg", "EndLab", "EndSub"
+      FROM "MTC_CA_R_ITEM"
+     WHERE "RunId" = :SrcRunId AND ("EndQty" <> 0 OR "EndMat" <> 0 OR "EndMfg" <> 0 OR "EndLab" <> 0 OR "EndSub" <> 0);
+    nI := ::ROWCOUNT;
+    -- 订单 × 材料：口径同 P20_OPEN（累计领料 = 期初累计 + 本期领料；累计结转 = 期初累计 + 结转 + 关单差异；本期关单的不带入）
+    INSERT INTO "MTC_CA_OPEN_MIX_OM" ("FcCode", "OrderType", "OrderEntry", "ItemCode",
+                                      "IssMat", "IssMfg", "IssLab", "IssSub", "CarMat", "CarMfg", "CarLab", "CarSub")
+    SELECT :FcCode, M."OrderType", M."OrderEntry", M."ItemCode",
+           M."OpenIssMat" + M."IssMat", M."OpenIssMfg" + M."IssMfg", M."OpenIssLab" + M."IssLab", M."OpenIssSub" + M."IssSub",
+           M."OpenCarMat" + M."CarMat" + M."ClsMat", M."OpenCarMfg" + M."CarMfg" + M."ClsMfg",
+           M."OpenCarLab" + M."CarLab" + M."ClsLab", M."OpenCarSub" + M."CarSub" + M."ClsSub"
+      FROM "MTC_CA_R_ORDER_MAT" M
+      JOIN "MTC_CA_R_ORDER" O ON O."RunId" = M."RunId" AND O."OrderType" = M."OrderType" AND O."OrderEntry" = M."OrderEntry"
+     WHERE M."RunId" = :SrcRunId AND O."ClosedInFc" = 'N';
+    nO := ::ROWCOUNT;
+    -- 模拟与正式的数量、金额应一致（只是构成不同）；不一致说明上期结账后 B1 单据有变动，构成仍按比例取，报出个数供核对
+    SELECT COUNT(*) INTO nDiff
+      FROM (SELECT "ItemCode", "EndQty" AS "Q", "EndAmount" AS "A" FROM "MTC_CA_R_ITEM" WHERE "RunId" = :prevRun AND ("EndQty" <> 0 OR "EndAmount" <> 0)) F
+      FULL JOIN (SELECT "ItemCode", "Qty" AS "Q", "Mat" + "Mfg" + "Lab" + "Sub" AS "A" FROM "MTC_CA_OPEN_MIX_ITEM" WHERE "FcCode" = :FcCode) S
+        ON S."ItemCode" = F."ItemCode"
+     WHERE ABS(IFNULL(F."Q", 0) - IFNULL(S."Q", 0)) > 0.000001 OR ABS(IFNULL(F."A", 0) - IFNULL(S."A", 0)) > 0.05;
+    msg := :FcCode || ' 期初构成改取上期模拟运行 #' || :SrcRunId || '：物料 ' || :nI || ' 个，订单 × 材料 ' || :nO || ' 行；'
+           || CASE WHEN :nDiff = 0 THEN '数量、金额与上期正式运行 #' || :prevRun || ' 一致'
+                   ELSE :nDiff || ' 个物料的数量或金额与上期正式运行 #' || :prevRun || ' 不一致（上期结账后单据有变动？），构成仍按比例取' END
+           || '。重新计算 ' || :FcCode || ' 后生效';
+    INSERT INTO "MTC_CA_OPEN_MIX" ("FcCode", "SrcRunId", "PrevRunId", "Reason", "UserCode", "SetTime", "Msg")
+    VALUES (:FcCode, :SrcRunId, :prevRun, :Reason, :UserCode, CURRENT_TIMESTAMP, :msg);
+    SELECT 0 AS "Code", :msg AS "Msg" FROM DUMMY;
 END
 
 @@
@@ -23969,7 +24360,7 @@ END
 -- @stmt 新框架 15_p70_tables.sql #1
 -- =====================================================================
 -- 新成本框架 第 3 期：凭证、发出商品、应付暂估的结果表与配置（设计稿 3.5、4.5、4.6，清单 S12、S15）
--- 凭证先逐条来源写 R_JDT_SRC（金额带符号：正 = 借方效果，负 = 贷方效果；记在哪一方看 Side），再按 凭证代码 × 方向 × 科目 × 成本中心 × 项目 × 供应商
+-- 凭证先逐条来源写 R_JDT_SRC（金额带符号：正 = 借方效果，负 = 贷方效果；记在哪一方看 Side），再按 凭证代码 × 方向 × 科目 × 成本中心 × 项目 × 供应商 × 客户 × 外币
 -- 汇总成 R_JDT。方向由每条规则固定（同旧 0801），金额为负时在原方向记红字，不换方向（用户 2026-11-11）。
 -- 新框架只生成凭证，不过账；过账仍在库外完成（与旧 0801 相同）。
 -- =====================================================================
@@ -23980,12 +24371,15 @@ CREATE COLUMN TABLE "MTC_CA_R_JDT_SRC" (
     "AcctCode"   NVARCHAR(15),                  -- 空 = 取不到科目（POST-08 报出）
     "OcrCode"    NVARCHAR(20),
     "Project"    NVARCHAR(20),
-    "Amount"     DECIMAL(19,2)  NOT NULL,       -- 正 = 借方，负 = 贷方
+    "Amount"     DECIMAL(19,2)  NOT NULL,       -- 正 = 借方效果，负 = 贷方效果；记在哪一方看 Side
     "SrcType"    NVARCHAR(10)   NOT NULL,       -- LINE 单据行（R_LINE.LineId）/ ORDER 订单 / DOC B1 单据行 / GL 总账 / OMRV 重估行
     "SrcKey"     NVARCHAR(100),
     "Note"       NVARCHAR(200),
     "VendorCode" NVARCHAR(50),                  -- 220202 应付暂估行的供应商（写入 JDT1.U_VendorCode，PUR1–PUR5）
-    "Side"       NVARCHAR(1),                   -- D 记借方 / C 记贷方（规则固定；借方 = Amount，贷方 = −Amount，可为红字）；历史回填（RunType H）为空
+    "Side"       NVARCHAR(1),                   -- D 记借方（借方 = Amount）/ C 记贷方（贷方 = −Amount）；由规则固定，金额为负时红字不换方向（同旧 0801，用户 2026-11-11）；历史回填为空
+    "CardCode"   NVARCHAR(50),                  -- 客户（AR01 / AR02 应收暂估借方行，生成凭单时写 ShortName，2026-12-01）
+    "FcCur"      NVARCHAR(3),                   -- 外币（单据货币不是本币时，AR01 / AR02）
+    "FcAmount"   DECIMAL(19,2),                 -- 外币金额，符号同 Amount
     PRIMARY KEY ("RunId", "SrcId")
 )
 
@@ -24007,6 +24401,10 @@ CREATE COLUMN TABLE "MTC_CA_R_JDT" (
     "OcrCode"    NVARCHAR(20),
     "Project"    NVARCHAR(20),
     "VendorCode" NVARCHAR(50),                  -- 供应商（JDT1.U_VendorCode）
+    "CardCode"   NVARCHAR(50),                  -- 客户（JDT1.ShortName，控制科目 112203 / 112204；AR01 / AR02，2026-12-01）
+    "FcCur"      NVARCHAR(3),                   -- 外币（JDT1.FCCurrency；生成凭单时只写在客户行上，收入 / 税额行只按币种分行，同旧 AR02）
+    "FcDebit"    DECIMAL(19,2),
+    "FcCredit"   DECIMAL(19,2),
     PRIMARY KEY ("RunId", "TransCode", "LineNo")
 )
 
@@ -24036,6 +24434,14 @@ DO BEGIN
     IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_R_JDT" ADD ("Project" NVARCHAR(20))'; END IF;
     SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_R_JDT' AND COLUMN_NAME = 'VendorCode';
     IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_R_JDT" ADD ("VendorCode" NVARCHAR(50))'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_R_JDT' AND COLUMN_NAME = 'CardCode';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_R_JDT" ADD ("CardCode" NVARCHAR(50))'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_R_JDT' AND COLUMN_NAME = 'FcCur';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_R_JDT" ADD ("FcCur" NVARCHAR(3))'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_R_JDT' AND COLUMN_NAME = 'FcDebit';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_R_JDT" ADD ("FcDebit" DECIMAL(19,2))'; END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_R_JDT' AND COLUMN_NAME = 'FcCredit';
+    IF :n = 0 THEN EXEC 'ALTER TABLE "MTC_CA_R_JDT" ADD ("FcCredit" DECIMAL(19,2))'; END IF;
 END
 
 @@
@@ -24058,6 +24464,17 @@ DO BEGIN
      WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_R_JDT_SRC' AND COLUMN_NAME = 'Side';
     IF :n = 0 THEN
         EXEC 'ALTER TABLE "MTC_CA_R_JDT_SRC" ADD ("Side" NVARCHAR(1))';
+    END IF;
+    -- 2026-12-01 AR01 / AR02 应收暂估：按客户、外币
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS
+     WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_R_JDT_SRC' AND COLUMN_NAME = 'CardCode';
+    IF :n = 0 THEN
+        EXEC 'ALTER TABLE "MTC_CA_R_JDT_SRC" ADD ("CardCode" NVARCHAR(50), "FcCur" NVARCHAR(3), "FcAmount" DECIMAL(19,2))';
+    END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS
+     WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_R_JDT' AND COLUMN_NAME = 'CardCode';
+    IF :n = 0 THEN
+        EXEC 'ALTER TABLE "MTC_CA_R_JDT" ADD ("CardCode" NVARCHAR(50), "FcCur" NVARCHAR(3), "FcDebit" DECIMAL(19,2), "FcCredit" DECIMAL(19,2))';
     END IF;
 END
 
@@ -24253,6 +24670,48 @@ COMMENT ON TABLE "MTC_CA_R_AP_ACCR" IS '应付暂估（截至期末已收货未�
 
 @@
 -- @stmt 新框架 15_p70_tables.sql #12
+-- 应收暂估 AR01 / AR02（用户 2026-12-01，替代 reports/MTC_RPT_FI4103 的计提）：截至期末已交货未开票，按单据日期截止（同发出商品 F_SALES_OPEN，
+-- 期末之后才开票、关闭的行照样计提），含非库存物料行。金额同 FI4103：未税 = 未清数量 × 行单价（Price），含税 = 未清数量 × 含税单价（PriceAfVAT），
+-- 原币先舍入到分，本币 = 原币 × 交货 / 退货单汇率（DocRate）再舍入；税额 = 含税 − 未税。
+CREATE COLUMN TABLE "MTC_CA_R_AR_ACCR" (
+    "FcCode" NVARCHAR(10) NOT NULL, "RunType" NVARCHAR(1) NOT NULL, "Scenario" NVARCHAR(30) NOT NULL, "RunId" BIGINT NOT NULL,
+    "ObjType"    NVARCHAR(20)   NOT NULL,       -- 15 交货 / 16 不基于交货的销售退货
+    "DocEntry"   INTEGER        NOT NULL,
+    "LineNum"    INTEGER        NOT NULL,
+    "DocNum"     INTEGER,
+    "DocDate"    DATE,
+    "CardCode"   NVARCHAR(50),
+    "SalType"    NVARCHAR(100),                 -- 销售订单类型 U_SalOrdType
+    "CustType"   NVARCHAR(20),                  -- @MTC_SALORDTYPE.U_CustType
+    "IsSample"   NVARCHAR(1)    NOT NULL DEFAULT 'N',
+    "ItemCode"   NVARCHAR(50),
+    "InvntItem"  NVARCHAR(1),                   -- 库存物料 Y / 非库存 N
+    "DocQty"     DECIMAL(19,6),
+    "InvQty"     DECIMAL(19,6),                 -- 截至期末已开票（贷项）数量
+    "RetQty"     DECIMAL(19,6),                 -- 截至期末已退货数量（基于交货的退货）
+    "OpenQty"    DECIMAL(19,6),                 -- 带符号：交货为正、独立退货为负
+    "DocCur"     NVARCHAR(3),
+    "DocRate"    DECIMAL(19,6),
+    "Price"      DECIMAL(19,6),                 -- 未税单价（原币，行 Price）
+    "PriceAfVAT" DECIMAL(19,6),                 -- 含税单价（原币）
+    "NetFC"      DECIMAL(19,2),                 -- 未税金额（原币）
+    "VatFC"      DECIMAL(19,2),
+    "GrossFC"    DECIMAL(19,2),
+    "NetLC"      DECIMAL(19,2),                 -- 未税金额（本币）
+    "VatLC"      DECIMAL(19,2),
+    "GrossLC"    DECIMAL(19,2),
+    "RevAcct"    NVARCHAR(15),                  -- 收入科目（交货 / 退货行 AcctCode）
+    "TransCode"  NVARCHAR(10),                  -- AR01 国内 / AR02 国外；空 = 不计提（样品、没有客户类型）
+    "ArAcct"     NVARCHAR(15),                  -- 应收暂估科目 AR_ACCR_DOM / AR_ACCR_EXP
+    PRIMARY KEY ("RunId", "ObjType", "DocEntry", "LineNum")
+)
+
+@@
+-- @stmt 新框架 15_p70_tables.sql #13
+COMMENT ON TABLE "MTC_CA_R_AR_ACCR" IS '应收暂估（截至期末已交货未开票），一行 = 一条未清交货 / 独立退货行（含非库存物料）；AR01 / AR02 凭证的来源，口径同 reports/MTC_RPT_FI4103 但按单据日期截止'
+
+@@
+-- @stmt 新框架 15_p70_tables.sql #14
 CREATE COLUMN TABLE "MTC_CA_R_DNCOST" (
     "FcCode" NVARCHAR(10) NOT NULL, "RunType" NVARCHAR(1) NOT NULL, "Scenario" NVARCHAR(30) NOT NULL, "RunId" BIGINT NOT NULL,
     "ObjType"    NVARCHAR(20)   NOT NULL,       -- 15 交货 / 16 销售退货
@@ -24264,7 +24723,7 @@ CREATE COLUMN TABLE "MTC_CA_R_DNCOST" (
 )
 
 @@
--- @stmt 新框架 15_p70_tables.sql #12 补齐 MTC_CA_R_DNCOST 缺少的列
+-- @stmt 新框架 15_p70_tables.sql #14 补齐 MTC_CA_R_DNCOST 缺少的列
 DO BEGIN
     DECLARE n INT;
     SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_R_DNCOST' AND COLUMN_NAME = 'FcCode';
@@ -24282,11 +24741,11 @@ DO BEGIN
 END
 
 @@
--- @stmt 新框架 15_p70_tables.sql #13
+-- @stmt 新框架 15_p70_tables.sql #15
 COMMENT ON TABLE "MTC_CA_R_DNCOST" IS '交货 / 退货行单位成本：DN03 开票结转、AR03/AR04 与发出商品共用'
 
 @@
--- @stmt 新框架 15_p70_tables.sql #14
+-- @stmt 新框架 15_p70_tables.sql #16
 CREATE COLUMN TABLE "MTC_CA_R_GOODS_MOVE" (
     "FcCode" NVARCHAR(10) NOT NULL, "RunType" NVARCHAR(1) NOT NULL, "Scenario" NVARCHAR(30) NOT NULL, "RunId" BIGINT NOT NULL,
     "SrcObj"     NVARCHAR(20)   NOT NULL,       -- 被消耗的行：15 交货 / 16 不基于交货的销售退货
@@ -24305,7 +24764,7 @@ CREATE COLUMN TABLE "MTC_CA_R_GOODS_MOVE" (
 )
 
 @@
--- @stmt 新框架 15_p70_tables.sql #14 补齐 MTC_CA_R_GOODS_MOVE 缺少的列
+-- @stmt 新框架 15_p70_tables.sql #16 补齐 MTC_CA_R_GOODS_MOVE 缺少的列
 DO BEGIN
     DECLARE n INT;
     SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_R_GOODS_MOVE' AND COLUMN_NAME = 'FcCode';
@@ -24337,11 +24796,11 @@ DO BEGIN
 END
 
 @@
--- @stmt 新框架 15_p70_tables.sql #15
+-- @stmt 新框架 15_p70_tables.sql #17
 COMMENT ON TABLE "MTC_CA_R_GOODS_MOVE" IS '发出商品本期消耗：一行 = 一条交货 / 独立退货行被本期一张开票、贷项或退货（含取消单）消耗的部分，或该行全部消耗完时的尾差（ADJ）；DN03 = INV + RIN + ADJ（非样品），RET 由 DN01 冲回（用户 2026-10-15）'
 
 @@
--- @stmt 新框架 15_p70_tables.sql #16
+-- @stmt 新框架 15_p70_tables.sql #18
 CREATE COLUMN TABLE "MTC_CA_C_OCR_MAP" (
     "MapType"   NVARCHAR(20)   NOT NULL,        -- ITEMGRPTYPE：产品物料组的 OITB.U_ItemGrpType → 车间成本中心
     "MapKey"    NVARCHAR(50)   NOT NULL,
@@ -24351,7 +24810,7 @@ CREATE COLUMN TABLE "MTC_CA_C_OCR_MAP" (
 )
 
 @@
--- @stmt 新框架 15_p70_tables.sql #16 补齐 MTC_CA_C_OCR_MAP 缺少的列
+-- @stmt 新框架 15_p70_tables.sql #18 补齐 MTC_CA_C_OCR_MAP 缺少的列
 DO BEGIN
     DECLARE n INT;
     SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_C_OCR_MAP' AND COLUMN_NAME = 'MapType';
@@ -24365,156 +24824,172 @@ DO BEGIN
 END
 
 @@
--- @stmt 新框架 15_p70_tables.sql #17
+-- @stmt 新框架 15_p70_tables.sql #19
 COMMENT ON TABLE "MTC_CA_C_OCR_MAP" IS '成本中心映射：PP05 生产入库结转贷 500101 时的车间成本中心（旧 0801 写死 A→P017、B→P016、C→P019）'
 
 @@
--- @stmt 新框架 15_p70_tables.sql #18
+-- @stmt 新框架 15_p70_tables.sql #20
 UPSERT "MTC_CA_C_OCR_MAP" VALUES ('ITEMGRPTYPE', 'A', 'P017', '旧 0801 写死') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #19
+-- @stmt 新框架 15_p70_tables.sql #21
 UPSERT "MTC_CA_C_OCR_MAP" VALUES ('ITEMGRPTYPE', 'B', 'P016', '旧 0801 写死') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #20
+-- @stmt 新框架 15_p70_tables.sql #22
 UPSERT "MTC_CA_C_OCR_MAP" VALUES ('ITEMGRPTYPE', 'C', 'P019', '旧 0801 写死') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #21
+-- @stmt 新框架 15_p70_tables.sql #23
 UPSERT "MTC_CA_C_ACCT" ("Usage", "FromFc", "ToFc", "AcctCode", "Descr") VALUES ('WW_FEE_DIF', '0000-00', '9999-99', '140803', '委托加工物资-加工费暂估差异（PUR3 借、MR01 贷；旧 @MTC_MRVTYPE WW）') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #22
+-- @stmt 新框架 15_p70_tables.sql #24
 UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('PUR2_REV_ACCTS', '0000-00', '9999-99', ',1403,1405,1409,220202,', 'LIST', 'PUR2 冲回本期应付发票 / 贷项系统凭证中的这些科目（科目前 4 位或整个科目匹配；同旧 6101_1，Q23 先保留）') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #23
+-- @stmt 新框架 15_p70_tables.sql #25
 UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('PUR3_REV_ACCTS', '0000-00', '9999-99', ',140802,', 'LIST', 'PUR3 冲回本期应付发票 / 贷项系统凭证中的这些科目（同旧 6101_1）') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #24
+-- @stmt 新框架 15_p70_tables.sql #26
 UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('POST_WARN_IDS', '0000-00', '9999-99', ',POST-15,', 'LIST', '只警告、不阻断的计算后校验（其余 POST 一律阻断，用户 2026-10-14；POST-15 先只警告，用户 2026-10-30）') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #25
+-- @stmt 新框架 15_p70_tables.sql #27
 UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('INITPRICE_NEW_FROM', '0000-00', '9999-99', '2026-01-01', 'DATE', '这天及以后的收货 / 退货再用指定单价 U_InitPrice 时 POST-15 报出（期初和上线后系统 Price 有误才用，2026 年起应很少，用户 2026-10-30）') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #26
+-- @stmt 新框架 15_p70_tables.sql #28
 UPSERT "MTC_CA_C_ACCT" ("Usage", "FromFc", "ToFc", "AcctCode", "Descr") VALUES ('VAT_OUT', '0000-00', '9999-99', '22210106', '样品视同销售销项税（DN02 / DN04）') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #27
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('SAMPLE_VAT_RATE', '0000-00', '9999-99', '0.13', 'DEC', '样品视同销售税率') WITH PRIMARY KEY
-
-@@
--- @stmt 新框架 15_p70_tables.sql #28
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('SAMPLE_VAT_DIV', '0000-00', '9999-99', '1.13', 'DEC', '国内样品：销项税 = 数量 × 平台价 ÷ 本值 × 税率') WITH PRIMARY KEY
-
-@@
 -- @stmt 新框架 15_p70_tables.sql #29
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('SAMPLE_EXPORT_FACTOR', '0000-00', '9999-99', '1.5', 'DEC', '国外样品：销项税 = 成本 × 本值 × 税率') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_ACCT" ("Usage", "FromFc", "ToFc", "AcctCode", "Descr") VALUES ('AR_ACCR_DOM', '0000-00', '9999-99', '112203', '应收暂估-国内客户（AR01 借方，按客户；同旧 FI4103，2026-12-01）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 15_p70_tables.sql #30
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('LEGACY_INITPRICE_DATE', '0000-00', '9999-99', '2024-12-31', 'STR', '该日期及以前的交货 / 退货按行上 U_InitPrice 取成本（旧 0801 写死）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_ACCT" ("Usage", "FromFc", "ToFc", "AcctCode", "Descr") VALUES ('AR_ACCR_EXP', '0000-00', '9999-99', '112204', '应收暂估-国外客户（AR02 借方，按客户；同旧 FI4103，2026-12-01）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 15_p70_tables.sql #31
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('SUBFEE_ITEM', '0000-00', '9999-99', 'X0510001', 'STR', '委外加工费物料（应付暂估中单列为委外费用）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_ACCT" ("Usage", "FromFc", "ToFc", "AcctCode", "Descr") VALUES ('AR_ACCR_VAT', '0000-00', '9999-99', '22210106', '应收暂估销项税（AR01 / AR02 贷方；同旧 FI4103，2026-12-01）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 15_p70_tables.sql #32
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('COST_TRANSCODES', '0000-00', '9999-99', ',MR01,MR02,YF01,PP01,WW01,IO01,IO02,PP04,PP05,WW03,DN01,DN02,DN03,DN04,AR03,AR04,JZ01,JZ03,JZ04,JZ05,PUR1,PUR2,PUR3,PUR4,PUR5,', 'LIST', '由成本模块生成的凭证代码：PP04 汇总 5101 时不再从总账取这些凭证（新框架自己生成），避免重复') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('SAMPLE_VAT_RATE', '0000-00', '9999-99', '0.13', 'DEC', '样品视同销售税率') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 15_p70_tables.sql #33
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('SAMPLE_VAT_DIV', '0000-00', '9999-99', '1.13', 'DEC', '国内样品：销项税 = 数量 × 平台价 ÷ 本值 × 税率') WITH PRIMARY KEY
+
+@@
+-- @stmt 新框架 15_p70_tables.sql #34
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('SAMPLE_EXPORT_FACTOR', '0000-00', '9999-99', '1.5', 'DEC', '国外样品：销项税 = 成本 × 本值 × 税率') WITH PRIMARY KEY
+
+@@
+-- @stmt 新框架 15_p70_tables.sql #35
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('LEGACY_INITPRICE_DATE', '0000-00', '9999-99', '2024-12-31', 'STR', '该日期及以前的交货 / 退货按行上 U_InitPrice 取成本（旧 0801 写死）') WITH PRIMARY KEY
+
+@@
+-- @stmt 新框架 15_p70_tables.sql #36
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('SUBFEE_ITEM', '0000-00', '9999-99', 'X0510001', 'STR', '委外加工费物料（应付暂估中单列为委外费用）') WITH PRIMARY KEY
+
+@@
+-- @stmt 新框架 15_p70_tables.sql #37
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('COST_TRANSCODES', '0000-00', '9999-99', ',MR01,MR02,YF01,PP01,WW01,IO01,IO02,PP04,PP05,WW03,DN01,DN02,DN03,DN04,AR01,AR02,AR03,AR04,JZ01,JZ03,JZ04,JZ05,PUR1,PUR2,PUR3,PUR4,PUR5,', 'LIST', '由成本模块生成的凭证代码：PP04 汇总 5101 时不再从总账取这些凭证（新框架自己生成），避免重复') WITH PRIMARY KEY
+
+@@
+-- @stmt 新框架 15_p70_tables.sql #38
 -- Q14【建议，待确认】：YF01、MR02 是成本模块自己生成的凭证，新框架已从源单据取公摊材料和重估（SHARED / MRV），
 -- 费用池再读已过账的 YF01、MR02 会重复计入，所以从默认值中去掉
 UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('EXP_JDT_TRANSCODES', '0000-00', '9999-99', ',,PP03,MR03,MR11,MR12,', 'LIST', '计入费用池的凭证代码，“,,” 表示空代码；旧 0311 还含 YF01、MR02，新框架从源单据取，去掉以免重复（Q14）') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #34
+-- @stmt 新框架 15_p70_tables.sql #39
 UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-08', 'POST', 180, '凭证借贷平衡、科目齐全', '每种凭证代码借贷相等；没有取不到科目的行', 'Y', 'S15') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #35
+-- @stmt 新框架 15_p70_tables.sql #40
 UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-09', 'POST', 190, '库存科目总账 = 业务', '按存货科目比较与新框架期末金额（替代 JZ04 尾差凭证，Q15）。期初 / 本期 / 期末分开列示业务、财务和差额：业务期初取承接 / 上期结果，财务期初 = 本期以前的总账 + 未清凭单；财务本期 = 本期分录 + 底稿中本期尚未过账的凭证（已过账或已在未清凭单的凭证代码不再加）；按参数 RECON_BLOCK_ON 判断（默认 CUR 本期差额，期初差额只列示；用户 2026-10-15；MTC_CA_F_RECON）', 'Y', 'S16') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #36
+-- @stmt 新框架 15_p70_tables.sql #41
 UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-10', 'POST', 200, '发出商品对账', '140601 期末 = 期初 = 0（用户 2026-10-15）：月末 AR03 / AR04 把未开票部分全部计提，下月初 B1 自动冲销，所以业务端期初、期末都是 0，财务端含全部分录。本期构成：① 冲销上月计提（OJDT.StornoToTr 指向 AR03 / AR04）② 发货 DN01 ③ 样品转出 DN02 / DN04 ④ 发票 DN03 ⑤ 本月计提 AR03 / AR04，合计应为 0；另核对 ① = 上期末未开票（R_GOODS_OUT_BEG）、⑤ = 本期末未开票（R_GOODS_OUT），不一致单独列出（如旧框架按当前未清数量计提的上月金额）。差额 = 总账已过账 + 未清凭单 + 底稿中本期尚未过账的凭证 − 0；底稿分录按凭证代码 × 科目判断是否已过账，B1 自动冲销不算（2026-10-17）。手工调整（凭证代码不在 COST_TRANSCODES，参数 RECON_COSTONLY_AREAS 含 GOODS）单独列出、不算差异：期末差额扣除手工调整后应等于期初差额（用户 2026-10-17）。140601 差额不允许 0.01（用户 2026-11-01）：本期合计在 ±GOODS_TAIL_MAX（默认 1 元）以内的尾差由 P70 生成 JZ04 转入 TAIL_ADJ（640101 主营业务成本），本校验按差额 ≥ 0.005 报出', 'Y', 'S12') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #37
+-- @stmt 新框架 15_p70_tables.sql #42
 UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('GOODS_TAIL_MAX', '0000-00', '9999-99', '1', 'DEC', '发出商品尾差结转上限（元，含）：140601 本期参与对账的分录合计不为 0、在 ±本值以内的，P70 生成 JZ04 转入 TAIL_ADJ（640101），超过的由 POST-10 报出（用户 2026-11-01）') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #38
+-- @stmt 新框架 15_p70_tables.sql #43
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('GOODS_TAIL_MAX', 'PARAM', '尾差与校验', 315, '发出商品尾差结转上限', 'DEC', NULL, '元（含）：140601 本期合计在 ± 本值以内的转 640101（JZ04），如 1；超过的 POST-10 报出') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #39
+-- @stmt 新框架 15_p70_tables.sql #44
 -- 2026-11-08 的 JDT_RED_DEBIT_TRANSCODES（YF01 / IO01 费用固定借方）已取消：2026-11-11 起全部凭证代码按规则固定借贷方向（用户 2026-11-11）
 DELETE FROM "MTC_CA_C_PARAM" WHERE "ParamCode" = 'JDT_RED_DEBIT_TRANSCODES'
 
 @@
--- @stmt 新框架 15_p70_tables.sql #40
+-- @stmt 新框架 15_p70_tables.sql #45
 DELETE FROM "MTC_CA_C_PARAM_DEF" WHERE "ParamCode" = 'JDT_RED_DEBIT_TRANSCODES'
 
 @@
--- @stmt 新框架 15_p70_tables.sql #41
+-- @stmt 新框架 15_p70_tables.sql #46
 UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('WW_HIST_OCR', '0000-00', '9999-99', 'P016', 'STR', '历史委外差异转出（JZ05）借方的成本中心，按它归费用池（用户 2026-11-04）') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #42
+-- @stmt 新框架 15_p70_tables.sql #47
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('WW_HIST_OCR', 'PARAM', '凭证与对账', 445, '历史委外转出成本中心', 'STR', NULL, '成本中心代码，如 P016') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #43
+-- @stmt 新框架 15_p70_tables.sql #48
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('WW_HIST_EXP', 'ACCT', '凭证与对账', 446, '历史委外转出科目', 'STR', NULL, '科目代码，如 510109') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #44
+-- @stmt 新框架 15_p70_tables.sql #49
 UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_WW_HIST', 'C', 'MTC_CA_P_WW_HIST_LOAD 从 MTC_COST_0322_OWOR_ZCP 载入；用户在执行台“历史委外差异”页选择转出账期') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #45
+-- @stmt 新框架 15_p70_tables.sql #50
 UPSERT "MTC_CA_C_RULE" ("RuleId", "Scene", "Title", "Descr", "Basis") VALUES ('WWH-01', 'S4', '历史委外差异转出', '承接前已关闭、在产品留在 140801 的委外订单，由用户按整张订单选择转出账期。金额进费用池分摊给当月完工产品，P70 生成 JZ05：借 WW_HIST_EXP（510109，成本中心 WW_HIST_OCR），140801 记借方红字。本期不计入 140801 差额，下期起进期初。', '用户 2026-11-04') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #46
+-- @stmt 新框架 15_p70_tables.sql #51
 UPSERT "MTC_CA_C_RULE" ("RuleId", "Scene", "Title", "Descr", "Basis") VALUES ('TAIL-02', 'S12', '发出商品尾差结转', '140601 本期 = 冲销上月计提 + 发货 + 样品转出 + 发票 + 本月计提，应为 0；四舍五入留下的尾差（±GOODS_TAIL_MAX 以内）生成 JZ04：借 / 贷 TAIL_ADJ（640101），贷 / 借 140601，期末差额 = 期初差额；超过的不处理，POST-10 报出', '用户确认') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #47
+-- @stmt 新框架 15_p70_tables.sql #52
 UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-11', 'POST', 210, '应付暂估对账', '220202（贷 − 借）按 U_VendorCode = 应付暂估（按供应商，同 C19）。期初 / 本期 / 期末分开列示业务、财务和差额：业务期初取承接 / 上期结果，财务期初 = 本期以前的总账 + 未清凭单；财务本期 = 本期分录 + 底稿中本期尚未过账的凭证（已过账或已在未清凭单的凭证代码不再加）；按参数 RECON_BLOCK_ON 判断（默认 CUR 本期差额，期初差额只列示；用户 2026-10-15；MTC_CA_F_RECON）', 'Y', 'S12') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #48
+-- @stmt 新框架 15_p70_tables.sql #53
 UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-15', 'POST', 215, 'PUR1–PUR5 与业务端逐单据勾稽', 'PUR1–PUR5 把 B1 标准成本自动凭证（收货、退货、发票）在存货、应付暂估、加工费科目上的金额冲掉，按暂估口径（指定单价 U_InitPrice → 已确认价 → LineTotal）重记。逐张单据核对：系统凭证 + PUR 冲回 + PUR 重记（+ MR01）= 业务端（220202 = 暂估变动，存货 = 计入物料成本的金额，140802 = 加工费暂估，140803、价格差异科目、收货单其他科目 = 0）；另报没有系统凭证的单据、已全部开票但暂估没清零的行、PUR4 与订单加工费不一致、本期新用指定单价的行、已过账 PUR 与底稿不一致（MTC_CA_F_PUR_DOC，用户 2026-10-30）。先只警告（参数 POST_WARN_IDS）', 'N', 'S12') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #49
+-- @stmt 新框架 15_p70_tables.sql #54
+UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-21', 'POST', 218, '完工入库业务端 = 财务端（PP05 / WW03）', '生产订单 ↔ PP05：完工成本合计 = 借存货，本级人工 = 贷人工（LAB_EXP），本级制造 = 贷制造费用（MFG_SHARED），材料 = 贷生产在产品（WIP_PROD）；委外订单（WW_WORTYPES）↔ WW03：完工成本合计 = 借存货，本级委外加工费 = 贷委外加工费（WW_FEE），其余 = 贷委外材料（WW_MAT）。财务端比本次凭证底稿，本期已有过账的同代码凭证时也比已过账；另逐张订单报出完工成本 ≠ 本期入库金额的订单。差额 ≥ 0.005 不通过（用户 2026-11-24：料工费一分钱都不能差）', 'Y', 'S15') WITH PRIMARY KEY
+
+@@
+-- @stmt 新框架 15_p70_tables.sql #55
 UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-12', 'POST', 220, '销售成本取价', '本期开票 / 未开票交货找不到交货成本、或没有客户类型（取不到 6401 科目）的行', 'Y', 'S10') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #50
+-- @stmt 新框架 15_p70_tables.sql #56
 UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-13', 'POST', 225, '生产在产品对账', '500101 的成本凭证 = 生产 / 包装 / 返工订单（WorType ≠ 50）在产品，不含加工费；本期的非成本凭证分录（手工凭证、单据自动凭证等）允许存在，单独列出、不算差异，期初按科目余额全额比较（参数 RECON_COSTONLY_AREAS）。期初 / 本期 / 期末分开列示业务、财务和差额：业务期初取承接 / 上期结果，财务期初 = 本期以前的总账 + 未清凭单；财务本期 = 本期分录 + 底稿中本期尚未过账的凭证（已过账或已在未清凭单的凭证代码不再加）；按参数 RECON_BLOCK_ON 判断（默认 CUR 本期差额，期初差额只列示；用户 2026-10-15；MTC_CA_F_RECON）', 'Y', 'S5') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #51
+-- @stmt 新框架 15_p70_tables.sql #57
 UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('RECON_COSTONLY_AREAS', '0000-00', '9999-99', ',WIP_PROD,GOODS,WW_MAT,', 'LIST', '财务对账中只比较成本凭证（COST_TRANSCODES）的对账项：其他分录（手工凭证、单据自动凭证等）允许存在，单独列出、不算差异；可选 STOCK、WIP_PROD、WW_MAT、WW_FEE、GOODS、AP（用户 2026-10-13；GOODS 发出商品手工调整不算差异，用户 2026-10-17）') WITH PRIMARY KEY
 
 @@
--- @stmt 新框架 15_p70_tables.sql #52
+-- @stmt 新框架 15_p70_tables.sql #58
 UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('RECON_BLOCK_ON', '0000-00', '9999-99', 'CUR', 'STR', '财务对账（POST-06/09/10/11/13）按哪一列差额判断：CUR 本期差额（期初差额只列示）/ END 期末差额（用户 2026-10-15）') WITH PRIMARY KEY
 
 @@
 -- @stmt 新框架 16_p70_jdt.sql #1
 -- =====================================================================
--- 新成本框架 第 3 期：P71 发出商品与交货成本、P73 应付暂估、P74 应付暂估凭证、P70 凭证、P75 凭证与暂估校验（清单 S12、S15）
+-- 新成本框架 第 3 期：P71 发出商品与交货成本、P72 应收暂估（AR01 / AR02）、P73 应付暂估、P74 应付暂估凭证、P70 凭证、P75 凭证与暂估校验（清单 S12、S15）
 -- 替代：0801_TOOJDT 全部段、COJZ_01 / COJZ_03（JZ01 / JZ03 草稿）、6101_1（PUR1–PUR5，设计稿 4.6）、reports/CO6102、CO6103（未部署的草稿）。
 -- 不替代：旧 JZ04（总账与业务的尾差）改为 POST-09 报出（Q15）；新 JZ04 只结转零库存物料 ±TAIL_MAX 以内的尾差（TAIL-01，Q32）。
 -- 财务端与业务端对账：MTC_CA_F_RECON_LEDGER / MTC_CA_F_RECON / MTC_CA_F_RECON_STATUS，两个口径（用户 2026-10-13），P75 按口径写 POST-06/09/10/11/13。
@@ -24657,6 +25132,86 @@ END
 
 @@
 -- @stmt 新框架 16_p70_jdt.sql #2
+-- P72：应收暂估 AR01 国内 / AR02 国外（用户 2026-12-01，替代 reports/MTC_RPT_FI4103 的计提和插件生成凭证）。写 R_AR_ACCR 和 R_JDT_SRC，由 P70 一起汇总成 R_JDT。
+--   范围：截至期末已交货未开票的交货 / 独立退货行（F_SALES_OPEN，含非库存物料）。只按单据日期截止，不看 LineStatus / OpenQty：
+--     期末之后才开票、退货、关闭的行照样按期末未清计提（FI4103 用 LineStatus = 'O' 和当前未清数量，跨月开票后再算会漏）；
+--     手工关闭的行由 PRE-32 报出（用户说明不会出现）。
+--   不计提：样品（SAMPLE_SALTYPES，同 AR03 / AR04；FI4103 写的是 '国内样品' / '外贸样品'，实际名称是 内贸样品，内贸样品原来会被计提）、
+--     客户类型不是 CUST_DOM / CUST_EXP 的（PRE-27 阻断）。国内 / 国外按销售订单类型的客户类型分，同 AR03 / AR04（FI4103 按客户组 100 / 106）。
+--   金额同 FI4103：未税 = 未清数量 × Price，含税 = 未清数量 × PriceAfVAT（原币，舍入到分），本币 = 原币 × 单据汇率 DocRate（用户 2026-12-01：沿用交货单汇率）。
+--   分录（方向固定，同 FI4103）：借 AR_ACCR_DOM 112203 / AR_ACCR_EXP 112204 含税（按客户、币种），贷 收入科目（行 AcctCode）未税（按币种），
+--     贷 AR_ACCR_VAT 22210106 税额（按币种；出口税额为 0，不生成）；单据货币不是本币时带外币金额，生成凭单时外币只写在客户行上
+--     （同用户 2026-12-01 给的旧 AR02 分录：客户行 ShortName + 控制科目 112204 + 外币，600103 按币种分行、只有本币）。下月初冲销（JV_REV_TRANSCODES）。
+CREATE OR REPLACE PROCEDURE "MTC_CA_P72_AR_ACCR" (IN RunId BIGINT, OUT RowCnt BIGINT)
+LANGUAGE SQLSCRIPT AS
+BEGIN
+    DECLARE fc NVARCHAR(10); DECLARE rt NVARCHAR(1); DECLARE scen NVARCHAR(30); DECLARE d0 DATE; DECLARE d1 DATE;
+    DECLARE custDom NVARCHAR(50); DECLARE custExp NVARCHAR(50);
+    DECLARE arDom NVARCHAR(15); DECLARE arExp NVARCHAR(15); DECLARE arVat NVARCHAR(15);
+    DECLARE lc NVARCHAR(3);
+    DECLARE maxId BIGINT;
+    CALL "MTC_CA_P_RUN_CTX"(:RunId, fc, rt, scen, d0, d1);
+    custDom := IFNULL("MTC_CA_F_PARAM"('CUST_DOM', :fc), '国内客户');
+    custExp := IFNULL("MTC_CA_F_PARAM"('CUST_EXP', :fc), '国外客户');
+    arDom := "MTC_CA_F_ACCT"('AR_ACCR_DOM', :fc);
+    arExp := "MTC_CA_F_ACCT"('AR_ACCR_EXP', :fc);
+    arVat := IFNULL("MTC_CA_F_ACCT"('AR_ACCR_VAT', :fc), "MTC_CA_F_ACCT"('VAT_OUT', :fc));
+    SELECT MAX("MainCurncy") INTO lc FROM "OADM";
+
+    op = SELECT * FROM "MTC_CA_F_SALES_OPEN"(:d1);
+    ln = SELECT '15' AS "ObjType", D."DocEntry", D."LineNum", H."DocNum", H."DocCur", H."DocRate", H."U_SalOrdType",
+                D."Price", D."PriceAfVAT", D."AcctCode"
+           FROM "ODLN" H JOIN "DLN1" D ON D."DocEntry" = H."DocEntry"
+          WHERE H."DocEntry" IN (SELECT "DocEntry" FROM :op WHERE "ObjType" = '15')
+         UNION ALL
+         SELECT '16', D."DocEntry", D."LineNum", H."DocNum", H."DocCur", H."DocRate", H."U_SalOrdType",
+                D."Price", D."PriceAfVAT", D."AcctCode"
+           FROM "ORDN" H JOIN "RDN1" D ON D."DocEntry" = H."DocEntry"
+          WHERE H."DocEntry" IN (SELECT "DocEntry" FROM :op WHERE "ObjType" = '16');
+    a = SELECT O."ObjType", O."DocEntry", O."LineNum", L."DocNum", O."DocDate", O."CardCode", L."U_SalOrdType" AS "SalType",
+               O."CustType", O."IsSample", O."ItemCode", O."InvntItem", O."DocQty", O."InvQty", O."RetQty", O."OpenQty",
+               L."DocCur", L."DocRate", L."Price", L."PriceAfVAT", L."AcctCode" AS "RevAcct",
+               ROUND(O."OpenQty" * IFNULL(L."Price", 0), 2) AS "NetFC", ROUND(O."OpenQty" * IFNULL(L."PriceAfVAT", 0), 2) AS "GrossFC",
+               CASE WHEN O."IsSample" = 'N' AND O."CustType" = :custDom THEN 'AR01'
+                    WHEN O."IsSample" = 'N' AND O."CustType" = :custExp THEN 'AR02' END AS "TransCode"
+          FROM :op O
+          JOIN :ln L ON L."ObjType" = O."ObjType" AND L."DocEntry" = O."DocEntry" AND L."LineNum" = O."LineNum";
+
+    INSERT INTO "MTC_CA_R_AR_ACCR" ("FcCode", "RunType", "Scenario", "RunId", "ObjType", "DocEntry", "LineNum", "DocNum", "DocDate", "CardCode",
+                                    "SalType", "CustType", "IsSample", "ItemCode", "InvntItem", "DocQty", "InvQty", "RetQty", "OpenQty",
+                                    "DocCur", "DocRate", "Price", "PriceAfVAT", "NetFC", "VatFC", "GrossFC", "NetLC", "VatLC", "GrossLC",
+                                    "RevAcct", "TransCode", "ArAcct")
+    SELECT :fc, :rt, :scen, :RunId, "ObjType", "DocEntry", "LineNum", "DocNum", "DocDate", "CardCode",
+           "SalType", "CustType", "IsSample", "ItemCode", "InvntItem", "DocQty", "InvQty", "RetQty", "OpenQty",
+           "DocCur", "DocRate", "Price", "PriceAfVAT", "NetFC", "GrossFC" - "NetFC", "GrossFC",
+           "NetLC", "GrossLC" - "NetLC", "GrossLC",
+           "RevAcct", "TransCode", CASE "TransCode" WHEN 'AR01' THEN :arDom WHEN 'AR02' THEN :arExp END
+      FROM (SELECT A.*, ROUND(A."NetFC" * IFNULL(A."DocRate", 1), 2) AS "NetLC", ROUND(A."GrossFC" * IFNULL(A."DocRate", 1), 2) AS "GrossLC" FROM :a A);
+    RowCnt := ::ROWCOUNT;
+
+    -- 凭证来源：一行交货 / 退货行三笔（借应收暂估含税、贷收入未税、贷销项税）；外币只在单据货币不是本币时写
+    acc = SELECT "TransCode", "ArAcct", "RevAcct", "CardCode", CASE WHEN "DocCur" <> :lc THEN "DocCur" END AS "FcCur",
+                 "NetFC", "GrossFC", "NetLC", "GrossLC", "ObjType" || '-' || "DocEntry" || '-' || "LineNum" AS "Key"
+            FROM "MTC_CA_R_AR_ACCR" WHERE "RunId" = :RunId AND "TransCode" IS NOT NULL;
+    src = SELECT "TransCode", CAST("ArAcct" AS NVARCHAR(15)) AS "AcctCode", CAST("CardCode" AS NVARCHAR(50)) AS "CardCode", "FcCur",
+                 CAST("GrossLC" AS DECIMAL(19,2)) AS "Amount", CAST(CASE WHEN "FcCur" IS NOT NULL THEN "GrossFC" END AS DECIMAL(19,2)) AS "FcAmount",
+                 "Key", CAST('D' AS NVARCHAR(1)) AS "Side"
+            FROM :acc
+          UNION ALL
+          SELECT "TransCode", "RevAcct", NULL, "FcCur", -"NetLC", CASE WHEN "FcCur" IS NOT NULL THEN -"NetFC" END, "Key", 'C' FROM :acc
+          UNION ALL
+          SELECT "TransCode", :arVat, NULL, "FcCur", -("GrossLC" - "NetLC"), CASE WHEN "FcCur" IS NOT NULL THEN -("GrossFC" - "NetFC") END, "Key", 'C' FROM :acc;
+
+    SELECT IFNULL(MAX("SrcId"), 0) INTO maxId FROM "MTC_CA_R_JDT_SRC" WHERE "RunId" = :RunId;
+    INSERT INTO "MTC_CA_R_JDT_SRC" ("FcCode", "RunType", "Scenario", "RunId", "SrcId", "TransCode", "AcctCode", "OcrCode", "Project",
+                                    "Amount", "SrcType", "SrcKey", "CardCode", "FcCur", "FcAmount", "Side")
+    SELECT :fc, :rt, :scen, :RunId, :maxId + ROW_NUMBER() OVER (ORDER BY "TransCode", "Key", "Side" DESC, "AcctCode"),
+           "TransCode", "AcctCode", NULL, NULL, "Amount", 'DOC', "Key", "CardCode", "FcCur", "FcAmount", "Side"
+      FROM :src WHERE "Amount" <> 0;
+END
+
+@@
+-- @stmt 新框架 16_p70_jdt.sql #3
 -- P73：应付暂估（截至期末已收货未开票，口径同 CO6102）。由 S_AP_MOVE 汇总，与 PUR1–PUR4 凭证同一口径，
 -- 所以 220202 按供应商 = 本表合计（POST-11）
 CREATE OR REPLACE PROCEDURE "MTC_CA_P73_AP_ACCR" (IN RunId BIGINT, OUT RowCnt BIGINT)
@@ -24680,7 +25235,7 @@ BEGIN
 END
 
 @@
--- @stmt 新框架 16_p70_jdt.sql #3
+-- @stmt 新框架 16_p70_jdt.sql #4
 -- P74：应付暂估凭证 PUR1–PUR5（替代 6101_1，设计稿 4.6；Q16、Q23–Q28）。写 R_JDT_SRC，由 P70 一起汇总成 R_JDT。
 --   PUR5 冲回本期收货 / 退货（20/21）系统凭证的全部科目（同旧）
 --   PUR1 材料、PUR4 委外加工费：本期暂估、退货及其取消（S_AP_MOVE 的 ACCR / RET）：借存货 / 140802，贷 220202（按供应商）
@@ -24757,8 +25312,8 @@ BEGIN
 END
 
 @@
--- @stmt 新框架 16_p70_jdt.sql #4
--- P70：凭证。各段规则见行内注释，沿用旧 0801；金额取 R_LINE / R_ORDER 等新框架结果
+-- @stmt 新框架 16_p70_jdt.sql #5
+-- P70：凭证。各段规则见行内注释，沿用旧 0801；金额取 R_LINE / R_ORDER 等新框架结果。P72（AR01 / AR02）、P74（PUR1–PUR5）先写入 R_JDT_SRC，这里一起汇总
 CREATE OR REPLACE PROCEDURE "MTC_CA_P70_JDT" (IN RunId BIGINT, OUT RowCnt BIGINT)
 LANGUAGE SQLSCRIPT AS
 BEGIN
@@ -25020,7 +25575,7 @@ BEGIN
             UNION ALL
             SELECT 'JZ04', :tailAcct, NULL, NULL, :gRes, 'GOODS', :goods, 'C' FROM DUMMY WHERE :gOk = 1;
 
-    -- P74 已写入 PUR1–PUR5，接在其后编号
+    -- P72 已写入 AR01 / AR02、P74 已写入 PUR1–PUR5，接在其后编号
     SELECT IFNULL(MAX("SrcId"), 0) INTO maxId FROM "MTC_CA_R_JDT_SRC" WHERE "RunId" = :RunId;
     -- PP04 同旧 0801：500103 借方、各 5101 科目贷方（510199 等为负时贷方红字）
     INSERT INTO "MTC_CA_R_JDT_SRC" ("FcCode", "RunType", "Scenario", "RunId", "SrcId", "TransCode", "AcctCode", "OcrCode", "Project",
@@ -25039,30 +25594,35 @@ BEGIN
     -- 借贷方向（用户 2026-11-11，统一同旧 0801 / COJZ / 6101_1）：每条来源规则自己定记在借方还是贷方（R_JDT_SRC.Side），
     --   按 凭证代码 × 方向 × 科目 × 成本中心 × 项目 × 供应商 汇总；金额为负时留在原方向记红字（负数），不按正负换到另一方，
     --   同一科目借贷两边都有时各一行、不轧差（如 IO02）。Side 为空（不应出现）时按正负。B1 要允许负数金额。
+    -- 2026-12-01 再按客户、外币分行（AR01 / AR02 应收暂估：借方按客户，外币单据带原币金额；其他凭证这两列为空，不影响）
     INSERT INTO "MTC_CA_R_JDT" ("FcCode", "RunType", "Scenario", "RunId", "TransCode", "LineNo", "TransName", "RefDate",
-                                "AcctCode", "Debit", "Credit", "OcrCode", "Project", "VendorCode")
+                                "AcctCode", "Debit", "Credit", "OcrCode", "Project", "VendorCode", "CardCode", "FcCur", "FcDebit", "FcCredit")
     SELECT :fc, :rt, :scen, :RunId, S."TransCode",
            -- 借方在前；JZ01 / JZ03 / JZ05 两行都在借方，在产品科目（红字那行）在前，同旧 COJZ 和用户给的 JZ05 分录
            ROW_NUMBER() OVER (PARTITION BY S."TransCode" ORDER BY CASE WHEN S."Side" = 'D' THEN 0 ELSE 1 END,
                                 CASE WHEN S."TransCode" IN ('JZ01', 'JZ03', 'JZ05') AND S."AcctCode" IN (:wipProd, :wwMat, :wwFee) THEN 0 ELSE 1 END,
-                                S."AcctCode", S."OcrCode", S."Project", S."VendorCode"),
+                                S."AcctCode", S."OcrCode", S."Project", S."VendorCode", S."CardCode", S."FcCur"),
            C."TrnsCodDsc", :d1, S."AcctCode",
            CASE WHEN S."Side" = 'D' THEN S."Amt" ELSE 0 END,
            CASE WHEN S."Side" = 'C' THEN -S."Amt" ELSE 0 END,
-           S."OcrCode", S."Project", S."VendorCode"
-      FROM (SELECT "TransCode", "Side", "AcctCode", "OcrCode", "Project", "VendorCode", SUM("Amount") AS "Amt"
+           S."OcrCode", S."Project", S."VendorCode", S."CardCode", S."FcCur",
+           CASE WHEN S."FcCur" IS NOT NULL THEN CASE WHEN S."Side" = 'D' THEN S."FcAmt" ELSE 0 END END,
+           CASE WHEN S."FcCur" IS NOT NULL THEN CASE WHEN S."Side" = 'C' THEN -S."FcAmt" ELSE 0 END END
+      FROM (SELECT "TransCode", "Side", "AcctCode", "OcrCode", "Project", "VendorCode", "CardCode", "FcCur",
+                   SUM("Amount") AS "Amt", SUM("FcAmount") AS "FcAmt"
               FROM (SELECT "TransCode", IFNULL("Side", CASE WHEN "Amount" >= 0 THEN 'D' ELSE 'C' END) AS "Side", "AcctCode",
-                           NULLIF("OcrCode", '') AS "OcrCode", NULLIF("Project", '') AS "Project", NULLIF("VendorCode", '') AS "VendorCode", "Amount"
+                           NULLIF("OcrCode", '') AS "OcrCode", NULLIF("Project", '') AS "Project", NULLIF("VendorCode", '') AS "VendorCode",
+                           NULLIF("CardCode", '') AS "CardCode", NULLIF("FcCur", '') AS "FcCur", "Amount", "FcAmount"
                       FROM "MTC_CA_R_JDT_SRC" WHERE "RunId" = :RunId)
-             GROUP BY "TransCode", "Side", "AcctCode", "OcrCode", "Project", "VendorCode") S
+             GROUP BY "TransCode", "Side", "AcctCode", "OcrCode", "Project", "VendorCode", "CardCode", "FcCur") S
       LEFT JOIN "OTRC" C ON C."TrnsCode" = S."TransCode"
      WHERE S."Amt" <> 0;
     RowCnt := ::ROWCOUNT;
 END
 
 @@
--- @stmt 新框架 16_p70_jdt.sql #5
--- P75：凭证与暂估校验（POST-08 … POST-12）
+-- @stmt 新框架 16_p70_jdt.sql #6
+-- P75：凭证与暂估校验（POST-08 … POST-13、POST-15、POST-21 完工入库业务 = 财务）
 -- 财务端与业务端对账（用户 2026-10-13）：两个口径
 --   口径① 计算后、过账前：总账已过账分录 + 未清凭单（OBTF 未过账日记账凭单）+ 本次凭证底稿（R_JDT）= 业务端
 --   口径② 过账后：      总账已过账分录 + 未清凭单 = 业务端
@@ -25159,7 +25719,7 @@ BEGIN
 END
 
 @@
--- @stmt 新框架 16_p70_jdt.sql #6
+-- @stmt 新框架 16_p70_jdt.sql #7
 -- 业务端：STOCK = 新框架期末金额（按物料组存货科目）；WW_MAT = 委外订单在产品（不含加工费）；WW_FEE = 委外订单未结转加工费；
 -- WIP_PROD = 其他订单在产品（不含加工费）；GOODS = 0（140601 含 AR03 / AR04 计提和冲销，期初 = 期末 = 0，用户 2026-10-15）；AP = 应付暂估（按供应商）。
 -- 期初 / 本期 / 期末分开列示（用户 2026-10-15）：
@@ -25293,7 +25853,7 @@ BEGIN
 END
 
 @@
--- @stmt 新框架 16_p70_jdt.sql #7
+-- @stmt 新框架 16_p70_jdt.sql #8
 -- 对账状态：本次底稿的凭证代码、其中本期已在总账过账的、未清凭单中的成本凭证代码（都带 OTRC 名称）；
 -- Basis = DRAFT（都未过账，等于口径①）/ PART（部分过账，按凭证代码分开）/ POSTED（都已过账或在未清凭单，等于口径②）
 CREATE OR REPLACE FUNCTION "MTC_CA_F_RECON_STATUS" (IN RunId BIGINT)
@@ -25330,7 +25890,7 @@ BEGIN
 END
 
 @@
--- @stmt 新框架 16_p70_jdt.sql #8
+-- @stmt 新框架 16_p70_jdt.sql #9
 -- 科目余额表（执行台“科目余额表”，用户 2026-10-15）：成本相关科目 = 物料组存货科目（OGAR.StockAct，当年）
 -- + MTC_CA_C_ACCT 中本账期有效的全部用途科目（按前缀匹配 OACT 可过账科目，MFG_EXP_PREFIX 即 5101 制造费用）
 -- + 参数 TB_EXTRA_ACCTS 列出的科目 / 前缀。Cat = 分类（同一科目多个用途时用“；”连接）
@@ -25359,7 +25919,7 @@ BEGIN
 END
 
 @@
--- @stmt 新框架 16_p70_jdt.sql #9
+-- @stmt 新框架 16_p70_jdt.sql #10
 -- 科目余额表 / 明细账的分录行（Acct 为空串 = 全部成本相关科目）：
 --   BEG   本期以前的总账已过账分录，按科目汇总成一行（期初余额）
 --   GL    本期总账已过账分录（OJDT / JDT1）；RevOf = 冲销的原凭证的凭证代码（B1 自动冲销，OJDT.StornoToTr），如上月 AR03 / AR04 的冲销
@@ -25418,7 +25978,7 @@ BEGIN
 END
 
 @@
--- @stmt 新框架 16_p70_jdt.sql #10
+-- @stmt 新框架 16_p70_jdt.sql #11
 -- PUR1–PUR5 逐单据勾稽（POST-15，用户 2026-10-30）。只读。
 -- PUR1–PUR5 的目的：B1 按标准成本自动生成收货 / 退货 / 发票凭证，金额不是公司要的入账价（期初和上线后部分单据系统 Price 有误、
 -- 单据又不能改不能取消，行上另填 U_InitPrice；2026 年起几乎没有，但仍有未开票收货会用到）。PUR 把系统凭证在存货、暂估、加工费科目上的
@@ -25547,7 +26107,7 @@ BEGIN
 END
 
 @@
--- @stmt 新框架 16_p70_jdt.sql #11
+-- @stmt 新框架 16_p70_jdt.sql #12
 CREATE OR REPLACE PROCEDURE "MTC_CA_P75_POSTCHECK" (IN RunId BIGINT, OUT FailCnt INT)
 LANGUAGE SQLSCRIPT AS
 BEGIN
@@ -25558,6 +26118,8 @@ BEGIN
     DECLARE nSub INT;
     DECLARE initFrom DATE;
     DECLARE nPurDoc INT; DECLARE nPurBad INT; DECLARE nInit INT; DECLARE initAmt DECIMAL(19,2);
+    DECLARE a21Wip NVARCHAR(15); DECLARE a21Mfg NVARCHAR(15); DECLARE a21Lab NVARCHAR(15); DECLARE a21WwM NVARCHAR(15); DECLARE a21WwF NVARCHAR(15);
+    DECLARE ww21 NVARCHAR(200); DECLARE msg21 NVARCHAR(1000);
     CALL "MTC_CA_P_RUN_CTX"(:RunId, fc, rt, scen, d0, d1);
     custDom := IFNULL("MTC_CA_F_PARAM"('CUST_DOM', :fc), '国内客户');   -- 客户类型（参数，2026-10-27）
     custExp := IFNULL("MTC_CA_F_PARAM"('CUST_EXP', :fc), '国外客户');
@@ -25567,7 +26129,12 @@ BEGIN
             FROM "MTC_CA_R_JDT" WHERE "RunId" = :RunId GROUP BY "TransCode" HAVING ABS(SUM("Debit") - SUM("Credit")) > 0.001
           UNION ALL
           SELECT "TransCode" || '-' || "SrcType" || '-' || IFNULL("SrcKey", ''), '取不到科目，金额 ' || TO_NVARCHAR("Amount")
-            FROM "MTC_CA_R_JDT_SRC" WHERE "RunId" = :RunId AND "AcctCode" IS NULL;
+            FROM "MTC_CA_R_JDT_SRC" WHERE "RunId" = :RunId AND "AcctCode" IS NULL
+          UNION ALL
+          -- 外币借贷平衡（AR01 / AR02，2026-12-01）
+          SELECT "TransCode" || '-' || "FcCur", '外币借方 ' || TO_NVARCHAR(SUM("FcDebit")) || ' ≠ 外币贷方 ' || TO_NVARCHAR(SUM("FcCredit"))
+            FROM "MTC_CA_R_JDT" WHERE "RunId" = :RunId AND "FcCur" IS NOT NULL
+           GROUP BY "TransCode", "FcCur" HAVING ABS(SUM(IFNULL("FcDebit", 0)) - SUM(IFNULL("FcCredit", 0))) > 0.001;
     CALL "MTC_CA_P_CHECK_PUT"(:RunId, 'POST-08', :t08, NULL);
 
     -- POST-06 / 09 / 10 / 11 / 13 财务端与业务端对账：期初 / 本期 / 期末分开列示（MTC_CA_F_RECON），rec."Diff" = 用来判断的那一列差额
@@ -25669,7 +26236,11 @@ BEGIN
             FROM "MTC_CA_R_DNCOST" WHERE "RunId" = :RunId AND "UnitCost" IS NULL
           UNION ALL
           SELECT "MTC_CA_F_DOCKEY"("ObjType", "DocEntry") || '-LineNum ' || "LineNum", '未开票交货没有客户类型，AR03/AR04 不计提'
-            FROM "MTC_CA_R_GOODS_OUT" WHERE "RunId" = :RunId AND "IsSample" = 'N' AND IFNULL("CustType", '') NOT IN (:custDom, :custExp);
+            FROM "MTC_CA_R_GOODS_OUT" WHERE "RunId" = :RunId AND "IsSample" = 'N' AND IFNULL("CustType", '') NOT IN (:custDom, :custExp)
+          UNION ALL
+          -- 非库存物料的未开票行不在发出商品里，单独报（2026-12-01）
+          SELECT "MTC_CA_F_DOCKEY"("ObjType", "DocEntry") || '-LineNum ' || "LineNum", '未开票交货（非库存物料）没有客户类型，AR01/AR02 不计提'
+            FROM "MTC_CA_R_AR_ACCR" WHERE "RunId" = :RunId AND "IsSample" = 'N' AND "InvntItem" <> 'Y' AND "TransCode" IS NULL;
     CALL "MTC_CA_P_CHECK_PUT"(:RunId, 'POST-12', :t12, NULL);
 
     -- POST-15 PUR1–PUR5 与业务端逐单据勾稽（用户 2026-10-30，只警告：参数 POST_WARN_IDS）。
@@ -25761,8 +26332,73 @@ BEGIN
               || '截至期末仍未开票、按指定单价 U_InitPrice 暂估的行 ' || :nInit || ' 条，暂估金额 ' || TO_NVARCHAR(:initAmt)
               || '（期初和上线后系统 Price 有误的单据，开票时按指定单价冲暂估、差额进存货）。只警告，不阻断生成凭单。', 1000));
 
+    -- POST-21 完工入库 业务端 = 财务端（用户 2026-11-24：料工费一分钱都不能差）
+    --   生产订单（非 WW_WORTYPES）↔ PP05：合计 = 借 存货（PP05 里除在产品 / 制造 / 人工科目外的借 − 贷），材料 = 贷 WIP_PROD，人工 = 贷 LAB_EXP，制造 = 贷 MFG_SHARED；
+    --     业务 = R_ORDER（完工数量或完工成本不为 0）：合计 = 完工成本，人工 / 制造 = 本级分摊，材料 = 合计 − 人工 − 制造（同 R02）
+    --   委外订单（WW_WORTYPES）↔ WW03：合计 = 借 存货，加工费 = 贷 WW_FEE，材料 = 贷 WW_MAT；业务 加工费 = 本级委外（'#SUBFEE' 结转），材料 = 合计 − 加工费
+    --   财务端比两份：本次运行的凭证底稿 R_JDT；本期 B1 已过账的同代码凭证（OJDT，有才比，如重算时上一版凭单已过账）。
+    --   另逐张订单报出 完工成本 ≠ 本期入库金额（R_LINE RCPT）的订单：凭证借方按入库行生成，订单对不上合计就对不上。差额 ≥ 0.005 即不通过。
+    a21Wip := "MTC_CA_F_ACCT"('WIP_PROD', :fc);   a21Mfg := "MTC_CA_F_ACCT"('MFG_SHARED', :fc); a21Lab := "MTC_CA_F_ACCT"('LAB_EXP', :fc);
+    a21WwM := "MTC_CA_F_ACCT"('WW_MAT', :fc);     a21WwF := "MTC_CA_F_ACCT"('WW_FEE', :fc);
+    ww21 := IFNULL("MTC_CA_F_PARAM"('WW_WORTYPES', :fc), ',50,');
+    b21o = SELECT O."OrderType", O."OrderEntry", O."RecvQty", O."CostAmt", O."AllocLab", O."AllocMfg", IFNULL(F."Sub", 0) AS "Sub",
+                  CASE WHEN LOCATE(:ww21, ',' || IFNULL(O."WorType", '') || ',') > 0 THEN 'WW03' ELSE 'PP05' END AS "TC"
+             FROM "MTC_CA_R_ORDER" O
+             LEFT JOIN (SELECT "OrderType", "OrderEntry", SUM("CarSub") AS "Sub" FROM "MTC_CA_R_ORDER_MAT"
+                         WHERE "RunId" = :RunId AND "ItemCode" IN ('#SUBFEE', '#WW03ADJ') GROUP BY "OrderType", "OrderEntry") F
+                    ON F."OrderType" = O."OrderType" AND F."OrderEntry" = O."OrderEntry"
+            WHERE O."RunId" = :RunId AND (O."RecvQty" <> 0 OR O."CostAmt" <> 0);
+    b21 = SELECT "TC", 'A' AS "It", SUM("CostAmt") AS "Amt" FROM :b21o GROUP BY "TC"
+          UNION ALL SELECT 'PP05', 'L', SUM("AllocLab") FROM :b21o WHERE "TC" = 'PP05'
+          UNION ALL SELECT 'PP05', 'F', SUM("AllocMfg") FROM :b21o WHERE "TC" = 'PP05'
+          UNION ALL SELECT 'PP05', 'M', SUM("CostAmt" - "AllocLab" - "AllocMfg") FROM :b21o WHERE "TC" = 'PP05'
+          UNION ALL SELECT 'WW03', 'S', SUM("Sub") FROM :b21o WHERE "TC" = 'WW03'
+          UNION ALL SELECT 'WW03', 'M', SUM("CostAmt" - "Sub") FROM :b21o WHERE "TC" = 'WW03';
+    j21l = SELECT '底稿' AS "Src", "TransCode" AS "TC", "AcctCode" AS "Acct", "Debit" - "Credit" AS "Net"
+             FROM "MTC_CA_R_JDT" WHERE "RunId" = :RunId AND "TransCode" IN ('PP05', 'WW03')
+           UNION ALL
+           SELECT '已过账', J."TransCode", L."Account", IFNULL(L."Debit", 0) - IFNULL(L."Credit", 0)
+             FROM "OJDT" J JOIN "JDT1" L ON L."TransId" = J."TransId"
+            WHERE J."TransCode" IN ('PP05', 'WW03') AND J."RefDate" >= :d0 AND J."RefDate" < ADD_DAYS(:d1, 1);
+    j21 = SELECT "Src", "TC", 'A' AS "It",
+                 SUM(CASE WHEN ("TC" = 'PP05' AND "Acct" NOT IN (:a21Wip, :a21Mfg, :a21Lab)) OR ("TC" = 'WW03' AND "Acct" NOT IN (:a21WwM, :a21WwF))
+                          THEN "Net" ELSE 0 END) AS "Amt"
+            FROM :j21l GROUP BY "Src", "TC"
+          UNION ALL SELECT "Src", 'PP05', 'L', -SUM(CASE WHEN "Acct" = :a21Lab THEN "Net" ELSE 0 END) FROM :j21l WHERE "TC" = 'PP05' GROUP BY "Src"
+          UNION ALL SELECT "Src", 'PP05', 'F', -SUM(CASE WHEN "Acct" = :a21Mfg THEN "Net" ELSE 0 END) FROM :j21l WHERE "TC" = 'PP05' GROUP BY "Src"
+          UNION ALL SELECT "Src", 'PP05', 'M', -SUM(CASE WHEN "Acct" = :a21Wip THEN "Net" ELSE 0 END) FROM :j21l WHERE "TC" = 'PP05' GROUP BY "Src"
+          UNION ALL SELECT "Src", 'WW03', 'S', -SUM(CASE WHEN "Acct" = :a21WwF THEN "Net" ELSE 0 END) FROM :j21l WHERE "TC" = 'WW03' GROUP BY "Src"
+          UNION ALL SELECT "Src", 'WW03', 'M', -SUM(CASE WHEN "Acct" = :a21WwM THEN "Net" ELSE 0 END) FROM :j21l WHERE "TC" = 'WW03' GROUP BY "Src";
+    -- 底稿每项都比；已过账只在本期有该代码凭证时比
+    k21 = SELECT '底稿' AS "Src", B."TC", B."It" FROM :b21 B
+          UNION SELECT "Src", "TC", "It" FROM :j21;
+    t21 = SELECT K."Src" || ' ' || K."TC" || ' ' || CASE K."It" WHEN 'A' THEN '合计' WHEN 'M' THEN '材料' WHEN 'L' THEN '人工' WHEN 'F' THEN '制造' ELSE '加工费' END AS "KeyCode",
+                 '财务 ' || TO_NVARCHAR(ROUND(IFNULL(J."Amt", 0), 2)) || '，业务 ' || TO_NVARCHAR(ROUND(IFNULL(B."Amt", 0), 2))
+                 || '，差 ' || TO_NVARCHAR(ROUND(IFNULL(J."Amt", 0) - IFNULL(B."Amt", 0), 2)) AS "Info"
+            FROM :k21 K
+            LEFT JOIN :j21 J ON J."Src" = K."Src" AND J."TC" = K."TC" AND J."It" = K."It"
+            LEFT JOIN :b21 B ON B."TC" = K."TC" AND B."It" = K."It"
+           WHERE ABS(IFNULL(J."Amt", 0) - IFNULL(B."Amt", 0)) >= 0.005
+          UNION ALL
+          SELECT CASE O."OrderType" WHEN '202' THEN '生产订单' WHEN 'MTC_OWOR' THEN '返工单' ELSE O."OrderType" END || ' Entry ' || TO_NVARCHAR(O."OrderEntry") || '（' || O."TC" || '）',
+                 '完工成本 ' || TO_NVARCHAR(ROUND(O."CostAmt", 2)) || ' ≠ 本期入库金额 ' || TO_NVARCHAR(ROUND(IFNULL(R."Amt", 0), 2))
+                 || CASE WHEN O."RecvQty" = 0 THEN '（本期没有完工）' ELSE '' END
+            FROM :b21o O
+            LEFT JOIN (SELECT "OrderType", "OrderEntry", SUM("Amount") AS "Amt" FROM "MTC_CA_R_LINE"
+                        WHERE "RunId" = :RunId AND "Cat" = 'RCPT' GROUP BY "OrderType", "OrderEntry") R
+                   ON R."OrderType" = O."OrderType" AND R."OrderEntry" = O."OrderEntry"
+           WHERE ABS(O."CostAmt" - IFNULL(R."Amt", 0)) >= 0.005;
+    SELECT LEFT('业务：生产订单完工 ' || TO_NVARCHAR(ROUND(IFNULL(SUM(CASE WHEN "TC" = 'PP05' AND "It" = 'A' THEN "Amt" END), 0), 2))
+                || '（人工 ' || TO_NVARCHAR(ROUND(IFNULL(SUM(CASE WHEN "TC" = 'PP05' AND "It" = 'L' THEN "Amt" END), 0), 2))
+                || '，制造 ' || TO_NVARCHAR(ROUND(IFNULL(SUM(CASE WHEN "TC" = 'PP05' AND "It" = 'F' THEN "Amt" END), 0), 2))
+                || '），委外订单完工 ' || TO_NVARCHAR(ROUND(IFNULL(SUM(CASE WHEN "TC" = 'WW03' AND "It" = 'A' THEN "Amt" END), 0), 2))
+                || '（加工费 ' || TO_NVARCHAR(ROUND(IFNULL(SUM(CASE WHEN "TC" = 'WW03' AND "It" = 'S' THEN "Amt" END), 0), 2))
+                || '）。财务端比本次凭证底稿 PP05 / WW03，本期已有过账凭证时也比已过账（执行台“凭证”页看分录）。', 1000)
+      INTO msg21 FROM :b21;
+    CALL "MTC_CA_P_CHECK_PUT"(:RunId, 'POST-21', :t21, :msg21);
+
     SELECT COUNT(*) INTO FailCnt FROM "MTC_CA_R_CHECK"
-     WHERE "RunId" = :RunId AND "CheckId" IN ('POST-06', 'POST-08', 'POST-09', 'POST-10', 'POST-11', 'POST-12', 'POST-13') AND "Result" = 'FAIL';
+     WHERE "RunId" = :RunId AND "CheckId" IN ('POST-06', 'POST-08', 'POST-09', 'POST-10', 'POST-11', 'POST-12', 'POST-13', 'POST-21') AND "Result" = 'FAIL';
 END
 
 @@
@@ -25982,7 +26618,7 @@ UPSERT "MTC_CA_C_TOOL" ("ToolName", "Title", "Descr", "ProcName", "IsWrite", "Ne
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #1
--- 由 新框架/tools/build_meta_comments.py 从建表语句的行尾注释生成，不要手改；共 423 条。
+-- 由 新框架/tools/build_meta_comments.py 从建表语句的行尾注释生成，不要手改；共 454 条。
 -- 部署后执行 CALL "MTC_CA_P_META_SYNC"() 同步到数据字典（部署包最后会自动执行）。
 COMMENT ON COLUMN "MTC_CA_RUN"."RunType" IS 'F 正式 / S 模拟 / H 旧框架历史回填'
 
@@ -26632,1050 +27268,1170 @@ COMMENT ON COLUMN "MTC_CA_BOOT_RATIO"."RatioFc" IS '取比例的旧框架账期�
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #163
-COMMENT ON COLUMN "MTC_CA_R_LINE"."LineId" IS '= S_LINE.LineId'
+COMMENT ON COLUMN "MTC_CA_BOOT_FIX"."FcCode" IS '承接账期'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #164
-COMMENT ON COLUMN "MTC_CA_R_LINE"."Cat" IS '定价类别，见 MTC_CA_P30_INIT'
+COMMENT ON COLUMN "MTC_CA_BOOT_FIX"."FixCode" IS 'MFGLAB：制造 / 人工已是正确口径（对调过，或承接用改正后的代码做的）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #165
-COMMENT ON COLUMN "MTC_CA_R_LINE"."InVal" IS 'Y = 计入物料加权单价的入库'
+COMMENT ON COLUMN "MTC_CA_OPEN_MIX"."FcCode" IS '要修正期初构成的账期'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #166
-COMMENT ON COLUMN "MTC_CA_R_LINE"."PoolCode" IS '公摊材料行归入的费用池'
+COMMENT ON COLUMN "MTC_CA_OPEN_MIX"."SrcRunId" IS '上期的模拟运行（构成取它）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #167
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."iLevel" IS '计算用层级（-1 的物料放在最高层之后）'
+COMMENT ON COLUMN "MTC_CA_OPEN_MIX"."PrevRunId" IS '设置时上期取期初的正式运行（数量、金额仍取它）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #168
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."PMat" IS '当前单价（四项）'
+COMMENT ON COLUMN "MTC_CA_R_LINE"."LineId" IS '= S_LINE.LineId'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #169
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."PMfg" IS '当前单价（四项）'
+COMMENT ON COLUMN "MTC_CA_R_LINE"."Cat" IS '定价类别，见 MTC_CA_P30_INIT'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #170
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."LastPMat" IS '上一轮单价'
+COMMENT ON COLUMN "MTC_CA_R_LINE"."InVal" IS 'Y = 计入物料加权单价的入库'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #171
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."LastPMfg" IS '上一轮单价'
+COMMENT ON COLUMN "MTC_CA_R_LINE"."PoolCode" IS '公摊材料行归入的费用池'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #172
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."PriceSrc" IS 'WAVG 本期加权 / QCPRICE 维护价兜底 / OPEN 期初单价 / ZERO 无价'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."iLevel" IS '计算用层级（-1 的物料放在最高层之后）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #173
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."OutQty" IS '出库为负'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."PMat" IS '当前单价（四项）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #174
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."Flags" IS '负库存 / 兜底价 / 无价 / 尾差无处挤'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."PMfg" IS '当前单价（四项）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #175
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."TailAmt" IS '零库存尾差结转（TAIL-01，Q32）：已计入 Out 四项，凭证 JZ04；负数 = 转出'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."LastPMat" IS '上一轮单价'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #176
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtOpenMat" IS '期初料工费占比·材料（%）= 期初材料 ÷ 期初四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."LastPMfg" IS '上一轮单价'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #177
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtOpenLab" IS '期初料工费占比·人工（%）= 期初人工 ÷ 期初四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."PriceSrc" IS 'WAVG 本期加权 / QCPRICE 维护价兜底 / OPEN 期初单价 / ZERO 无价'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #178
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtOpenMfg" IS '期初料工费占比·制造费用（%）= 期初制造费用 ÷ 期初四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."OutQty" IS '出库为负'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #179
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtOpenSub" IS '期初料工费占比·委外加工费（%）= 期初委外加工费 ÷ 期初四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."Flags" IS '负库存 / 兜底价 / 无价 / 尾差无处挤'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #180
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtInMat" IS '入库料工费占比·材料（%）= 入库材料 ÷ 入库四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."TailAmt" IS '零库存尾差结转（TAIL-01，Q32）：已计入 Out 四项，凭证 JZ04；负数 = 转出'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #181
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtInLab" IS '入库料工费占比·人工（%）= 入库人工 ÷ 入库四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtOpenMat" IS '期初料工费占比·材料（%）= 期初材料 ÷ 期初四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #182
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtInMfg" IS '入库料工费占比·制造费用（%）= 入库制造费用 ÷ 入库四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtOpenLab" IS '期初料工费占比·人工（%）= 期初人工 ÷ 期初四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #183
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtInSub" IS '入库料工费占比·委外加工费（%）= 入库委外加工费 ÷ 入库四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtOpenMfg" IS '期初料工费占比·制造费用（%）= 期初制造费用 ÷ 期初四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #184
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtOutMat" IS '出库料工费占比·材料（%）= 出库材料 ÷ 出库四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtOpenSub" IS '期初料工费占比·委外加工费（%）= 期初委外加工费 ÷ 期初四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #185
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtOutLab" IS '出库料工费占比·人工（%）= 出库人工 ÷ 出库四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtInMat" IS '入库料工费占比·材料（%）= 入库材料 ÷ 入库四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #186
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtOutMfg" IS '出库料工费占比·制造费用（%）= 出库制造费用 ÷ 出库四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtInLab" IS '入库料工费占比·人工（%）= 入库人工 ÷ 入库四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #187
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtOutSub" IS '出库料工费占比·委外加工费（%）= 出库委外加工费 ÷ 出库四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtInMfg" IS '入库料工费占比·制造费用（%）= 入库制造费用 ÷ 入库四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #188
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtEndMat" IS '期末料工费占比·材料（%）= 期末材料 ÷ 期末四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtInSub" IS '入库料工费占比·委外加工费（%）= 入库委外加工费 ÷ 入库四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #189
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtEndLab" IS '期末料工费占比·人工（%）= 期末人工 ÷ 期末四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtOutMat" IS '出库料工费占比·材料（%）= 出库材料 ÷ 出库四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #190
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtEndMfg" IS '期末料工费占比·制造费用（%）= 期末制造费用 ÷ 期末四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtOutLab" IS '出库料工费占比·人工（%）= 出库人工 ÷ 出库四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #191
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtEndSub" IS '期末料工费占比·委外加工费（%）= 期末委外加工费 ÷ 期末四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtOutMfg" IS '出库料工费占比·制造费用（%）= 出库制造费用 ÷ 出库四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #192
-COMMENT ON COLUMN "MTC_CA_R_ORDER"."Ratio" IS 'min(累计入库 ÷ 计划, 1)；本期无入库为空'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtOutSub" IS '出库料工费占比·委外加工费（%）= 出库委外加工费 ÷ 出库四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #193
-COMMENT ON COLUMN "MTC_CA_R_ORDER"."ClosedInFc" IS 'Y = 按关单处理：本期关闭，或截至期初已关闭、本期仍有单据挂上来（Q35）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtEndMat" IS '期末料工费占比·材料（%）= 期末材料 ÷ 期末四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #194
-COMMENT ON COLUMN "MTC_CA_R_ORDER"."CostMat" IS '本期完工成本四项'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtEndLab" IS '期末料工费占比·人工（%）= 期末人工 ÷ 期末四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #195
-COMMENT ON COLUMN "MTC_CA_R_ORDER"."CostMfg" IS '本期完工成本四项'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtEndMfg" IS '期末料工费占比·制造费用（%）= 期末制造费用 ÷ 期末四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #196
-COMMENT ON COLUMN "MTC_CA_R_ORDER"."WipAmt" IS '期末在产品（四项合计）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."RtEndSub" IS '期末料工费占比·委外加工费（%）= 期末委外加工费 ÷ 期末四项合计 × 100；四项合计为 0 时为空（P50，用户 2026-10-18）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #197
-COMMENT ON COLUMN "MTC_CA_R_ORDER"."CloseDifAmt" IS '本期关单差异（四项合计，进 CLOSE_DIF_POOL）'
+COMMENT ON COLUMN "MTC_CA_R_ORDER"."Ratio" IS 'min(累计入库 ÷ 计划, 1)；本期无入库为空'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #198
-COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."ItemCode" IS '材料；''#SUBFEE'' = 委外加工费'
+COMMENT ON COLUMN "MTC_CA_R_ORDER"."ClosedInFc" IS 'Y = 按关单处理：本期关闭，或截至期初已关闭、本期仍有单据挂上来（Q35）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #199
-COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."IssQty" IS '本期领料（正数；生产退料为负）'
+COMMENT ON COLUMN "MTC_CA_R_ORDER"."CostMat" IS '本期完工成本四项'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #200
-COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."Ratio" IS '本行结转比例（2026-10-30）：max(订单比例, 累计入库 × 单位计划用量 ÷ 净领料数量)，最高 1；本期无入库为空'
+COMMENT ON COLUMN "MTC_CA_R_ORDER"."CostMfg" IS '本期完工成本四项'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #201
-COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."CarMat" IS '本期结转'
+COMMENT ON COLUMN "MTC_CA_R_ORDER"."WipAmt" IS '期末在产品（四项合计）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #202
-COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."CarMfg" IS '本期结转'
+COMMENT ON COLUMN "MTC_CA_R_ORDER"."CloseDifAmt" IS '本期关单差异（四项合计，进 CLOSE_DIF_POOL）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #203
-COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."WipMat" IS '期末在产品'
+COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."ItemCode" IS '材料；''#SUBFEE'' = 委外加工费'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #204
-COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."WipMfg" IS '期末在产品'
+COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."IssQty" IS '本期领料（正数；生产退料为负）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #205
-COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."ClsMat" IS '本期关单差异'
+COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."Ratio" IS '本行结转比例（2026-10-30）：max(订单比例, 累计入库 × 单位计划用量 ÷ 净领料数量)，最高 1；本期无入库为空'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #206
-COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."ClsMfg" IS '本期关单差异'
+COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."CarMat" IS '本期结转'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #207
-COMMENT ON COLUMN "MTC_CA_R_POOL"."Elem" IS 'MFG / LAB'
+COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."CarMfg" IS '本期结转'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #208
-COMMENT ON COLUMN "MTC_CA_R_POOL"."Src" IS 'JDT / MRV / PROWW / SHARED 公摊材料 / CLOSEDIF 关单差异'
+COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."WipMat" IS '期末在产品'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #209
-COMMENT ON COLUMN "MTC_CA_R_ALLOC"."Weight" IS '单位工时 × 本期入库数'
+COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."WipMfg" IS '期末在产品'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #210
-COMMENT ON COLUMN "MTC_CA_R_PAIR"."LineId" IS '取价的行'
+COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."ClsMat" IS '本期关单差异'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #211
-COMMENT ON COLUMN "MTC_CA_R_PAIR"."PairType" IS 'TRF 形态转换 / SRT 销售退货 / CNL 取消单'
+COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."ClsMfg" IS '本期关单差异'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #212
-COMMENT ON COLUMN "MTC_CA_R_PAIR"."SrcLineId" IS '本次运行中的来源行'
+COMMENT ON COLUMN "MTC_CA_R_POOL"."Elem" IS 'MFG / LAB'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #213
-COMMENT ON COLUMN "MTC_CA_R_PAIR"."SrcFc" IS '来源在以前账期时的账期'
+COMMENT ON COLUMN "MTC_CA_R_POOL"."Src" IS 'JDT / MRV / PROWW / SHARED 公摊材料 / CLOSEDIF 关单差异'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #214
-COMMENT ON COLUMN "MTC_CA_R_PAIR"."SrcTable" IS 'MTC_CA_R_LINE / MTC_COST_0302_INVNTDETAIL1'
+COMMENT ON COLUMN "MTC_CA_R_ALLOC"."Weight" IS '单位工时 × 本期入库数'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #215
-COMMENT ON COLUMN "MTC_CA_R_PAIR"."UMat" IS '来源单位成本'
+COMMENT ON COLUMN "MTC_CA_R_PAIR"."LineId" IS '取价的行'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #216
-COMMENT ON COLUMN "MTC_CA_R_PAIR"."UMfg" IS '来源单位成本'
+COMMENT ON COLUMN "MTC_CA_R_PAIR"."PairType" IS 'TRF 形态转换 / SRT 销售退货 / CNL 取消单'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #217
-COMMENT ON COLUMN "MTC_CA_R_PAIR"."ULab" IS '来源单位成本'
+COMMENT ON COLUMN "MTC_CA_R_PAIR"."SrcLineId" IS '本次运行中的来源行'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #218
-COMMENT ON COLUMN "MTC_CA_R_PAIR"."USub" IS '来源单位成本'
+COMMENT ON COLUMN "MTC_CA_R_PAIR"."SrcFc" IS '来源在以前账期时的账期'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #219
-COMMENT ON COLUMN "MTC_CA_R_CMP"."Kind" IS 'ITEM_END 物料期末金额 / ITEM_PRICE 单价 / ORDER_COST 订单完工成本 / WIP 在产品'
+COMMENT ON COLUMN "MTC_CA_R_PAIR"."SrcTable" IS 'MTC_CA_R_LINE / MTC_COST_0302_INVNTDETAIL1'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #220
-COMMENT ON COLUMN "MTC_CA_R_CMP"."Reason" IS 'OLD_BUG 旧缺陷 / RULE 口径变化 / UNEXPLAINED 未解释'
+COMMENT ON COLUMN "MTC_CA_R_PAIR"."UMat" IS '来源单位成本'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #221
-COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."FirstSeen" IS 'Y = 首次出现：以前各期的新框架结果、期初承接、旧 0301、本期期初都没有这个物料'
+COMMENT ON COLUMN "MTC_CA_R_PAIR"."UMfg" IS '来源单位成本'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #222
-COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."LastFc" IS '以前最近一次出现的账期'
+COMMENT ON COLUMN "MTC_CA_R_PAIR"."ULab" IS '来源单位成本'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #223
-COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."NeedTrans" IS '本期需要按单价计价的交易类型'
+COMMENT ON COLUMN "MTC_CA_R_PAIR"."USub" IS '来源单位成本'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #224
-COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."NeedQty" IS '这些行的数量绝对值合计'
+COMMENT ON COLUMN "MTC_CA_R_CMP"."Kind" IS 'ITEM_END 物料期末金额 / ITEM_PRICE 单价 / ORDER_COST 订单完工成本 / WIP 在产品'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #225
-COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."SuggPrice" IS '建议价（只供参考，不写 B1）'
+COMMENT ON COLUMN "MTC_CA_R_CMP"."Reason" IS 'OLD_BUG 旧缺陷 / RULE 口径变化 / UNEXPLAINED 未解释'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #226
-COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."SuggSrc" IS 'NEW 新框架期末单价 / OLD 旧 0301 单价 / BOOT 期初承接 / LASTPUR 物料主数据最近采购价'
+COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."FirstSeen" IS 'Y = 首次出现：以前各期的新框架结果、期初承接、旧 0301、本期期初都没有这个物料'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #227
-COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."Reason" IS '为什么要维护（中文一句话，页面和 B1 行备注用，用户 2026-10-30）'
+COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."LastFc" IS '以前最近一次出现的账期'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #228
-COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."NeedDocs" IS '触发的单据：按交易类型列单号 Num（每类最多 10 张），完整的见 MTC_CA_R_QCP_LINE'
+COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."NeedTrans" IS '本期需要按单价计价的交易类型'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #229
-COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."Kind" IS 'APDIF 发票 / 贷项差额造成单价异常 / ZERO 结存数量 > 0、金额 <= 0'
+COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."NeedQty" IS '这些行的数量绝对值合计'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #230
-COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."EndQty" IS '期末结存数量'
+COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."SuggPrice" IS '建议价（只供参考，不写 B1）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #231
-COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."EndAmt" IS '期末结存金额'
+COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."SuggSrc" IS 'NEW 新框架期末单价 / OLD 旧 0301 单价 / BOOT 期初承接 / LASTPUR 物料主数据最近采购价'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #232
-COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."BaseQty" IS '加权数量 = 期初数量 + 本期计价入库数量；调整金额 =（目标单价 − 当前加权价）× 它'
+COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."Reason" IS '为什么要维护（中文一句话，页面和 B1 行备注用，用户 2026-10-30）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #233
-COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."CurPrice" IS '当前加权价'
+COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."NeedDocs" IS '触发的单据：按交易类型列单号 Num（每类最多 10 张），完整的见 MTC_CA_R_QCP_LINE'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #234
-COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."ApDif" IS '本期应付发票 / 贷项差额（数量为 0 的 18 / 19 行）合计'
+COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."Kind" IS 'APDIF 发票 / 贷项差额造成单价异常 / ZERO 结存数量 > 0、金额 <= 0'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #235
-COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."RevalAmt" IS '本期已有的重估单（MRV1，计入成本）金额合计'
+COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."EndQty" IS '期末结存数量'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #236
-COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."DevPct" IS '当前加权价偏离剔除差异后单价的比例（%）'
+COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."EndAmt" IS '期末结存金额'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #237
-COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."SuggPrice" IS '建议单价（用户可改）'
+COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."BaseQty" IS '加权数量 = 期初数量 + 本期计价入库数量；调整金额 =（目标单价 − 当前加权价）× 它'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #238
-COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."SuggSrc" IS 'EXDIF 剔除差异后的加权价 / NEW 新框架期末单价 / OLD 旧 0301 单价 / BOOT 期初承接 / LASTPUR 物料主数据最近采购价'
+COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."CurPrice" IS '当前加权价'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #239
-COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."SuggFc" IS '建议单价取自哪个账期'
+COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."ApDif" IS '本期应付发票 / 贷项差额（数量为 0 的 18 / 19 行）合计'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #240
-COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."AdjAmt" IS '按建议单价算出的调整金额'
+COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."RevalAmt" IS '本期已有的重估单（MRV1，计入成本）金额合计'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #241
-COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."Reason" IS '为什么列入清单（中文一句话，页面和 B1 行备注用）'
+COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."DevPct" IS '当前加权价偏离剔除差异后单价的比例（%）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #242
-COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."NeedDocs" IS '造成差额的发票 / 贷项单号 Num（每类最多 10 张）'
+COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."SuggPrice" IS '建议单价（用户可改）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #243
-COMMENT ON COLUMN "MTC_CA_R_QCP_LINE"."LineId" IS 'MTC_CA_S_LINE.LineId'
+COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."SuggSrc" IS 'EXDIF 剔除差异后的加权价 / NEW 新框架期末单价 / OLD 旧 0301 单价 / BOOT 期初承接 / LASTPUR 物料主数据最近采购价'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #244
-COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."ItemCode" IS '产品（订单主件）'
+COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."SuggFc" IS '建议单价取自哪个账期'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #245
-COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."Pools" IS '应分摊的费用池（逗号分隔）'
+COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."AdjAmt" IS '按建议单价算出的调整金额'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #246
-COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."OrderCnt" IS '本期有入库、应分摊的订单数'
+COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."Reason" IS '为什么列入清单（中文一句话，页面和 B1 行备注用）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #247
-COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."RecvQty" IS '这些订单本期入库数量合计'
+COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."NeedDocs" IS '造成差额的发票 / 贷项单号 Num（每类最多 10 张）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #248
-COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."CurHours" IS '本期工时单里的单位工时：空 = 没有录，0 = 录了 0'
+COMMENT ON COLUMN "MTC_CA_R_QCP_LINE"."LineId" IS 'MTC_CA_S_LINE.LineId'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #249
-COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."RefHours" IS '参考工时：以前最近一个账期工时单里不为 0 的单位工时（只供参考，不写 B1）'
+COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."ItemCode" IS '产品（订单主件）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #250
-COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."RefFc" IS '参考工时的账期'
+COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."Pools" IS '应分摊的费用池（逗号分隔）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #251
-COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."PoolNames" IS '费用池代码 + 名称（B1 行备注用，用户 2026-10-30）'
+COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."OrderCnt" IS '本期有入库、应分摊的订单数'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #252
-COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."NeedOrders" IS '本期有入库的订单：类型 + 单号 Num + 入库数量（最多 15 张）'
+COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."RecvQty" IS '这些订单本期入库数量合计'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #253
-COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."TransCode" IS 'OTRC.TrnsCode'
+COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."CurHours" IS '本期工时单里的单位工时：空 = 没有录，0 = 录了 0'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #254
-COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."AcctCode" IS '空 = 取不到科目（POST-08 报出）'
+COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."RefHours" IS '参考工时：以前最近一个账期工时单里不为 0 的单位工时（只供参考，不写 B1）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #255
-COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."Amount" IS '正 = 借方效果，负 = 贷方效果；记在哪一方看 Side'
+COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."RefFc" IS '参考工时的账期'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #256
-COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."SrcType" IS 'LINE 单据行（R_LINE.LineId）/ ORDER 订单 / DOC B1 单据行 / GL 总账 / OMRV 重估行'
+COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."PoolNames" IS '费用池代码 + 名称（B1 行备注用，用户 2026-10-30）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #257
-COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."VendorCode" IS '220202 应付暂估行的供应商（写入 JDT1.U_VendorCode，PUR1–PUR5）'
+COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."NeedOrders" IS '本期有入库的订单：类型 + 单号 Num + 入库数量（最多 15 张）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #258
-COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."Side" IS 'D 记借方（借方 = Amount）/ C 记贷方（贷方 = −Amount）；由规则固定，金额为负时红字不换方向（同旧 0801，用户 2026-11-11）；历史回填为空'
+COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."TransCode" IS 'OTRC.TrnsCode'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #259
-COMMENT ON COLUMN "MTC_CA_R_JDT"."VendorCode" IS '供应商（JDT1.U_VendorCode）'
+COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."AcctCode" IS '空 = 取不到科目（POST-08 报出）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #260
-COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT"."ObjType" IS '15 交货 / 16 不基于交货的销售退货'
+COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."Amount" IS '正 = 借方效果，负 = 贷方效果；记在哪一方看 Side'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #261
-COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT"."CustType" IS '@MTC_SALORDTYPE.U_CustType'
+COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."SrcType" IS 'LINE 单据行（R_LINE.LineId）/ ORDER 订单 / DOC B1 单据行 / GL 总账 / OMRV 重估行'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #262
-COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT"."InvQty" IS '截至期末已开票（贷项）数量'
+COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."VendorCode" IS '220202 应付暂估行的供应商（写入 JDT1.U_VendorCode，PUR1–PUR5）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #263
-COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT"."RetQty" IS '截至期末已退货数量（基于交货的退货）'
+COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."Side" IS 'D 记借方（借方 = Amount）/ C 记贷方（贷方 = −Amount）；由规则固定，金额为负时红字不换方向（同旧 0801，用户 2026-11-11）；历史回填为空'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #264
-COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT"."OpenQty" IS '带符号：交货为正、独立退货为负'
+COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."CardCode" IS '客户（AR01 / AR02 应收暂估借方行，生成凭单时写 ShortName，2026-12-01）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #265
-COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT_BEG"."ObjType" IS '15 交货 / 16 不基于交货的销售退货'
+COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."FcCur" IS '外币（单据货币不是本币时，AR01 / AR02）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #266
-COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT_BEG"."InvQty" IS '截至上期末已开票（贷项）数量'
+COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."FcAmount" IS '外币金额，符号同 Amount'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #267
-COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT_BEG"."RetQty" IS '截至上期末已退货数量'
+COMMENT ON COLUMN "MTC_CA_R_JDT"."VendorCode" IS '供应商（JDT1.U_VendorCode）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #268
-COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT_BEG"."OpenQty" IS '带符号：交货为正、独立退货为负'
+COMMENT ON COLUMN "MTC_CA_R_JDT"."CardCode" IS '客户（JDT1.ShortName，科目是统驭科目时；AR01 / AR02，2026-12-01）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #269
-COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."ObjType" IS '20 收货 / 21 不基于收货的退货'
+COMMENT ON COLUMN "MTC_CA_R_JDT"."FcCur" IS '外币（JDT1.FCCurrency）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #270
-COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."AccrType" IS 'MAT 材料 / SUBFEE 委外费用'
+COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT"."ObjType" IS '15 交货 / 16 不基于交货的销售退货'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #271
-COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."OpenQty" IS '带符号'
+COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT"."CustType" IS '@MTC_SALORDTYPE.U_CustType'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #272
-COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."UnitPrice" IS '暂估单价'
+COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT"."InvQty" IS '截至期末已开票（贷项）数量'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #273
-COMMENT ON COLUMN "MTC_CA_R_DNCOST"."ObjType" IS '15 交货 / 16 销售退货'
+COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT"."RetQty" IS '截至期末已退货数量（基于交货的退货）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #274
-COMMENT ON COLUMN "MTC_CA_R_DNCOST"."UnitCost" IS '空 = 找不到成本（POST-12）'
+COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT"."OpenQty" IS '带符号：交货为正、独立退货为负'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #275
-COMMENT ON COLUMN "MTC_CA_R_DNCOST"."CostSrc" IS 'U_InitPrice / 本期 / 新框架 YYYY-MM / 旧0302'
+COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT_BEG"."ObjType" IS '15 交货 / 16 不基于交货的销售退货'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #276
-COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."SrcObj" IS '被消耗的行：15 交货 / 16 不基于交货的销售退货'
+COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT_BEG"."InvQty" IS '截至上期末已开票（贷项）数量'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #277
-COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."K" IS 'INV 应收发票 / RIN 应收贷项 / RET 基于交货的退货 / ADJ 全部消耗完的尾差'
+COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT_BEG"."RetQty" IS '截至上期末已退货数量'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #278
-COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."DocEntry" IS '消耗单据（含取消单）；ADJ 为原行'
+COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT_BEG"."OpenQty" IS '带符号：交货为正、独立退货为负'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #279
-COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."DocDate" IS 'ADJ 为期末日'
+COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."ObjType" IS '20 收货 / 21 不基于收货的退货'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #280
-COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."CustType" IS '消耗单据的客户类型；ADJ 取原行的'
+COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."AccrType" IS 'MAT 材料 / SUBFEE 委外费用'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #281
-COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."IsSample" IS '原行或消耗单据是样品销售：不做 DN03'
+COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."OpenQty" IS '带符号'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #282
-COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."Qty" IS '与原行 DocQty 同号；取消单反号'
+COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."UnitPrice" IS '暂估单价'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #283
-COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."UnitCost" IS 'INV / RIN 取原行单位成本，RET 取退货行自己的'
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."ObjType" IS '15 交货 / 16 不基于交货的销售退货'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #284
-COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."Amount" IS 'ROUND(Qty × UnitCost, 2)；ADJ = 行金额 − 已消耗金额（本期新出现的部分）'
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."SalType" IS '销售订单类型 U_SalOrdType'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #285
-COMMENT ON COLUMN "MTC_CA_C_OCR_MAP"."MapType" IS 'ITEMGRPTYPE：产品物料组的 OITB.U_ItemGrpType → 车间成本中心'
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."CustType" IS '@MTC_SALORDTYPE.U_CustType'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #286
-COMMENT ON COLUMN "MTC_CA_RUN"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."InvntItem" IS '库存物料 Y / 非库存 N'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #287
-COMMENT ON COLUMN "MTC_CA_RUN"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."InvQty" IS '截至期末已开票（贷项）数量'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #288
-COMMENT ON COLUMN "MTC_CA_RUN_STEP"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."RetQty" IS '截至期末已退货数量（基于交货的退货）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #289
-COMMENT ON COLUMN "MTC_CA_RUN_ITER"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."OpenQty" IS '带符号：交货为正、独立退货为负'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #290
-COMMENT ON COLUMN "MTC_CA_RUN_ITER_ITEM"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."Price" IS '未税单价（原币，行 Price）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #291
-COMMENT ON COLUMN "MTC_CA_RUN_KPI"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."PriceAfVAT" IS '含税单价（原币）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #292
-COMMENT ON COLUMN "MTC_CA_C_SCENARIO"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."NetFC" IS '未税金额（原币）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #293
-COMMENT ON COLUMN "MTC_CA_C_SCENARIO_OVR"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."NetLC" IS '未税金额（本币）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #294
-COMMENT ON COLUMN "MTC_CA_S_ITEM"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."RevAcct" IS '收入科目（交货 / 退货行 AcctCode）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #295
-COMMENT ON COLUMN "MTC_CA_S_ITEM"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."TransCode" IS 'AR01 国内 / AR02 国外；空 = 不计提（样品、没有客户类型）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #296
-COMMENT ON COLUMN "MTC_CA_S_ITEM"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."ArAcct" IS '应收暂估科目 AR_ACCR_DOM / AR_ACCR_EXP'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #297
-COMMENT ON COLUMN "MTC_CA_S_ITEM"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_DNCOST"."ObjType" IS '15 交货 / 16 销售退货'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #298
-COMMENT ON COLUMN "MTC_CA_S_LINE"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_R_DNCOST"."UnitCost" IS '空 = 找不到成本（POST-12）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #299
-COMMENT ON COLUMN "MTC_CA_S_LINE"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_R_DNCOST"."CostSrc" IS 'U_InitPrice / 本期 / 新框架 YYYY-MM / 旧0302'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #300
-COMMENT ON COLUMN "MTC_CA_S_LINE"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."SrcObj" IS '被消耗的行：15 交货 / 16 不基于交货的销售退货'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #301
-COMMENT ON COLUMN "MTC_CA_S_LINE"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."K" IS 'INV 应收发票 / RIN 应收贷项 / RET 基于交货的退货 / ADJ 全部消耗完的尾差'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #302
-COMMENT ON COLUMN "MTC_CA_S_ORDER"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."DocEntry" IS '消耗单据（含取消单）；ADJ 为原行'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #303
-COMMENT ON COLUMN "MTC_CA_S_ORDER"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."DocDate" IS 'ADJ 为期末日'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #304
-COMMENT ON COLUMN "MTC_CA_S_ORDER"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."CustType" IS '消耗单据的客户类型；ADJ 取原行的'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #305
-COMMENT ON COLUMN "MTC_CA_S_ORDER"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."IsSample" IS '原行或消耗单据是样品销售：不做 DN03'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #306
-COMMENT ON COLUMN "MTC_CA_S_ORDER_LINE"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."Qty" IS '与原行 DocQty 同号；取消单反号'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #307
-COMMENT ON COLUMN "MTC_CA_S_ORDER_LINE"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."UnitCost" IS 'INV / RIN 取原行单位成本，RET 取退货行自己的'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #308
-COMMENT ON COLUMN "MTC_CA_S_ORDER_LINE"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."Amount" IS 'ROUND(Qty × UnitCost, 2)；ADJ = 行金额 − 已消耗金额（本期新出现的部分）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #309
-COMMENT ON COLUMN "MTC_CA_S_ORDER_LINE"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_C_OCR_MAP"."MapType" IS 'ITEMGRPTYPE：产品物料组的 OITB.U_ItemGrpType → 车间成本中心'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #310
-COMMENT ON COLUMN "MTC_CA_S_EXP"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_RUN"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #311
-COMMENT ON COLUMN "MTC_CA_S_EXP"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_RUN"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #312
-COMMENT ON COLUMN "MTC_CA_S_EXP"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_RUN_STEP"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #313
-COMMENT ON COLUMN "MTC_CA_S_EXP"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_RUN_ITER"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #314
-COMMENT ON COLUMN "MTC_CA_S_SUBFEE"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_RUN_ITER_ITEM"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #315
-COMMENT ON COLUMN "MTC_CA_S_SUBFEE"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_RUN_KPI"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #316
-COMMENT ON COLUMN "MTC_CA_S_SUBFEE"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_C_SCENARIO"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #317
-COMMENT ON COLUMN "MTC_CA_S_SUBFEE"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_C_SCENARIO_OVR"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #318
-COMMENT ON COLUMN "MTC_CA_S_AP_MOVE"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_S_ITEM"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #319
-COMMENT ON COLUMN "MTC_CA_S_AP_MOVE"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_S_ITEM"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #320
-COMMENT ON COLUMN "MTC_CA_S_AP_MOVE"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_S_ITEM"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #321
-COMMENT ON COLUMN "MTC_CA_S_AP_MOVE"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_S_ITEM"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #322
-COMMENT ON COLUMN "MTC_CA_S_HOURS"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_S_LINE"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #323
-COMMENT ON COLUMN "MTC_CA_S_HOURS"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_S_LINE"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #324
-COMMENT ON COLUMN "MTC_CA_S_HOURS"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_S_LINE"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #325
-COMMENT ON COLUMN "MTC_CA_S_HOURS"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_S_LINE"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #326
-COMMENT ON COLUMN "MTC_CA_S_QCPRICE"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_S_ORDER"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #327
-COMMENT ON COLUMN "MTC_CA_S_QCPRICE"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_S_ORDER"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #328
-COMMENT ON COLUMN "MTC_CA_S_QCPRICE"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_S_ORDER"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #329
-COMMENT ON COLUMN "MTC_CA_S_QCPRICE"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_S_ORDER"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #330
-COMMENT ON COLUMN "MTC_CA_S_OPEN"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_S_ORDER_LINE"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #331
-COMMENT ON COLUMN "MTC_CA_S_OPEN"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_S_ORDER_LINE"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #332
-COMMENT ON COLUMN "MTC_CA_S_OPEN"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_S_ORDER_LINE"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #333
-COMMENT ON COLUMN "MTC_CA_S_OPEN"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_S_ORDER_LINE"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #334
-COMMENT ON COLUMN "MTC_CA_S_ORDER_OPEN"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_S_EXP"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #335
-COMMENT ON COLUMN "MTC_CA_S_ORDER_OPEN"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_S_EXP"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #336
-COMMENT ON COLUMN "MTC_CA_S_ORDER_OPEN"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_S_EXP"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #337
-COMMENT ON COLUMN "MTC_CA_S_ORDER_OPEN"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_S_EXP"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #338
-COMMENT ON COLUMN "MTC_CA_R_CHECK"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_S_SUBFEE"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #339
-COMMENT ON COLUMN "MTC_CA_R_CHECK"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_S_SUBFEE"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #340
-COMMENT ON COLUMN "MTC_CA_R_CHECK"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_S_SUBFEE"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #341
-COMMENT ON COLUMN "MTC_CA_R_CHECK"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_S_SUBFEE"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #342
-COMMENT ON COLUMN "MTC_CA_R_CHECK_DTL"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_S_AP_MOVE"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #343
-COMMENT ON COLUMN "MTC_CA_R_CHECK_DTL"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_S_AP_MOVE"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #344
-COMMENT ON COLUMN "MTC_CA_R_CHECK_DTL"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_S_AP_MOVE"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #345
-COMMENT ON COLUMN "MTC_CA_R_CHECK_DTL"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_S_AP_MOVE"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #346
-COMMENT ON COLUMN "MTC_CA_BOOT_ITEM"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_S_HOURS"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #347
-COMMENT ON COLUMN "MTC_CA_BOOT_ORDER"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_S_HOURS"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #348
-COMMENT ON COLUMN "MTC_CA_BOOT_ORDER_MAT"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_S_HOURS"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #349
-COMMENT ON COLUMN "MTC_CA_R_LINE"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_S_HOURS"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #350
-COMMENT ON COLUMN "MTC_CA_R_LINE"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_S_QCPRICE"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #351
-COMMENT ON COLUMN "MTC_CA_R_LINE"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_S_QCPRICE"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #352
-COMMENT ON COLUMN "MTC_CA_R_LINE"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_S_QCPRICE"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #353
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_S_QCPRICE"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #354
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_S_OPEN"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #355
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_S_OPEN"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #356
-COMMENT ON COLUMN "MTC_CA_R_ITEM"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_S_OPEN"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #357
-COMMENT ON COLUMN "MTC_CA_R_ORDER"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_S_OPEN"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #358
-COMMENT ON COLUMN "MTC_CA_R_ORDER"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_S_ORDER_OPEN"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #359
-COMMENT ON COLUMN "MTC_CA_R_ORDER"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_S_ORDER_OPEN"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #360
-COMMENT ON COLUMN "MTC_CA_R_ORDER"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_S_ORDER_OPEN"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #361
-COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_S_ORDER_OPEN"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #362
-COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_R_CHECK"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #363
-COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_CHECK"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #364
-COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_CHECK"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #365
-COMMENT ON COLUMN "MTC_CA_R_POOL"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_R_CHECK"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #366
-COMMENT ON COLUMN "MTC_CA_R_POOL"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_R_CHECK_DTL"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #367
-COMMENT ON COLUMN "MTC_CA_R_POOL"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_CHECK_DTL"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #368
-COMMENT ON COLUMN "MTC_CA_R_POOL"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_CHECK_DTL"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #369
-COMMENT ON COLUMN "MTC_CA_R_ALLOC"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_R_CHECK_DTL"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #370
-COMMENT ON COLUMN "MTC_CA_R_ALLOC"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_BOOT_ITEM"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #371
-COMMENT ON COLUMN "MTC_CA_R_ALLOC"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_BOOT_ORDER"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #372
-COMMENT ON COLUMN "MTC_CA_R_ALLOC"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_BOOT_ORDER_MAT"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #373
-COMMENT ON COLUMN "MTC_CA_R_PAIR"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_OPEN_MIX_ITEM"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #374
-COMMENT ON COLUMN "MTC_CA_R_PAIR"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_OPEN_MIX_OM"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #375
-COMMENT ON COLUMN "MTC_CA_R_PAIR"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_LINE"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #376
-COMMENT ON COLUMN "MTC_CA_R_PAIR"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_LINE"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #377
-COMMENT ON COLUMN "MTC_CA_R_CMP"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_R_LINE"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #378
-COMMENT ON COLUMN "MTC_CA_R_CMP"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_R_LINE"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #379
-COMMENT ON COLUMN "MTC_CA_R_CMP"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #380
-COMMENT ON COLUMN "MTC_CA_R_CMP"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #381
-COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #382
-COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_R_ITEM"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #383
-COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_ORDER"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #384
-COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_ORDER"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #385
-COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_R_ORDER"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #386
-COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_R_ORDER"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #387
-COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #388
-COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #389
-COMMENT ON COLUMN "MTC_CA_R_QCP_LINE"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #390
-COMMENT ON COLUMN "MTC_CA_R_QCP_LINE"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_R_ORDER_MAT"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #391
-COMMENT ON COLUMN "MTC_CA_R_QCP_LINE"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_POOL"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #392
-COMMENT ON COLUMN "MTC_CA_R_QCP_LINE"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_POOL"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #393
-COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_R_POOL"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #394
-COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_R_POOL"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #395
-COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_ALLOC"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #396
-COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_ALLOC"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #397
-COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_R_ALLOC"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #398
-COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_R_ALLOC"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #399
-COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_PAIR"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #400
-COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_PAIR"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #401
-COMMENT ON COLUMN "MTC_CA_R_JDT"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_R_PAIR"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #402
-COMMENT ON COLUMN "MTC_CA_R_JDT"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_R_PAIR"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #403
-COMMENT ON COLUMN "MTC_CA_R_JDT"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_CMP"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #404
-COMMENT ON COLUMN "MTC_CA_R_JDT"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_CMP"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #405
-COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_R_CMP"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #406
-COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_R_CMP"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #407
-COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #408
-COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #409
-COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT_BEG"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #410
-COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT_BEG"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_R_QCP_NEED"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #411
-COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT_BEG"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #412
-COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT_BEG"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #413
-COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #414
-COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_R_REVAL_NEED"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #415
-COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_QCP_LINE"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #416
-COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_QCP_LINE"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #417
-COMMENT ON COLUMN "MTC_CA_R_DNCOST"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_R_QCP_LINE"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #418
-COMMENT ON COLUMN "MTC_CA_R_DNCOST"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_R_QCP_LINE"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #419
-COMMENT ON COLUMN "MTC_CA_R_DNCOST"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #420
-COMMENT ON COLUMN "MTC_CA_R_DNCOST"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."RunType" IS 'F 正式 / S 模拟'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #421
-COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."FcCode" IS '账期（OFPR.Code）'
+COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."Scenario" IS '模拟场景（正式运行为空串）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #422
-COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."RunType" IS 'F 正式 / S 模拟'
+COMMENT ON COLUMN "MTC_CA_R_HOURS_NEED"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #423
-COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."Scenario" IS '模拟场景（正式运行为空串）'
+COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."FcCode" IS '账期（OFPR.Code）'
 
 @@
 -- @stmt 新框架 18_meta_comments.sql #424
+COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."RunType" IS 'F 正式 / S 模拟'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #425
+COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."Scenario" IS '模拟场景（正式运行为空串）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #426
+COMMENT ON COLUMN "MTC_CA_R_JDT_SRC"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #427
+COMMENT ON COLUMN "MTC_CA_R_JDT"."FcCode" IS '账期（OFPR.Code）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #428
+COMMENT ON COLUMN "MTC_CA_R_JDT"."RunType" IS 'F 正式 / S 模拟'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #429
+COMMENT ON COLUMN "MTC_CA_R_JDT"."Scenario" IS '模拟场景（正式运行为空串）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #430
+COMMENT ON COLUMN "MTC_CA_R_JDT"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #431
+COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT"."FcCode" IS '账期（OFPR.Code）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #432
+COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT"."RunType" IS 'F 正式 / S 模拟'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #433
+COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT"."Scenario" IS '模拟场景（正式运行为空串）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #434
+COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #435
+COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT_BEG"."FcCode" IS '账期（OFPR.Code）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #436
+COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT_BEG"."RunType" IS 'F 正式 / S 模拟'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #437
+COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT_BEG"."Scenario" IS '模拟场景（正式运行为空串）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #438
+COMMENT ON COLUMN "MTC_CA_R_GOODS_OUT_BEG"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #439
+COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."FcCode" IS '账期（OFPR.Code）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #440
+COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."RunType" IS 'F 正式 / S 模拟'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #441
+COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."Scenario" IS '模拟场景（正式运行为空串）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #442
+COMMENT ON COLUMN "MTC_CA_R_AP_ACCR"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #443
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."FcCode" IS '账期（OFPR.Code）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #444
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."RunType" IS 'F 正式 / S 模拟'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #445
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."Scenario" IS '模拟场景（正式运行为空串）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #446
+COMMENT ON COLUMN "MTC_CA_R_AR_ACCR"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #447
+COMMENT ON COLUMN "MTC_CA_R_DNCOST"."FcCode" IS '账期（OFPR.Code）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #448
+COMMENT ON COLUMN "MTC_CA_R_DNCOST"."RunType" IS 'F 正式 / S 模拟'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #449
+COMMENT ON COLUMN "MTC_CA_R_DNCOST"."Scenario" IS '模拟场景（正式运行为空串）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #450
+COMMENT ON COLUMN "MTC_CA_R_DNCOST"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #451
+COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."FcCode" IS '账期（OFPR.Code）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #452
+COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."RunType" IS 'F 正式 / S 模拟'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #453
+COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."Scenario" IS '模拟场景（正式运行为空串）'
+
+@@
+-- @stmt 新框架 18_meta_comments.sql #454
 COMMENT ON COLUMN "MTC_CA_R_GOODS_MOVE"."RunId" IS '运行号（MTC_CA_RUN.RunId）'
 
 @@
@@ -28112,7 +28868,7 @@ END
 --   参数：账期 OFPR.Code、F 正式 / S 模拟、模拟场景（正式为空串）、用户、发起方 USER / AI
 --   返回：Code 0 成功 / -1 参数或运行错误 / -2 计算前检查阻断 / -3 未收敛；Msg；RunId
 -- 步骤：P00 准备 → P20 快照 → P10 计算前检查 → P30 初始化与固定价格 →（模拟）P31 场景假设 → P40 迭代 → P50 定稿
---       → P60 计算后校验与指标快照 → P65 新旧比对 → P71 发出商品 → P73 应付暂估 → P74 应付暂估凭证 → P70 凭证 → P75 凭证校验 → P80 收尾
+--       → P60 计算后校验与指标快照 → P65 新旧比对 → P71 发出商品 → P72 应收暂估 → P73 应付暂估 → P74 应付暂估凭证 → P70 凭证 → P75 凭证校验 → P80 收尾
 -- 未收敛：不定稿、不出凭证，上一次成功运行的结果保留，迭代日志 MTC_CA_RUN_ITER / MTC_CA_RUN_ITER_ITEM 保留供排查；
 --   参数 KEEP_NOCONV = Y（默认，2026-10-29）时本次快照和最后一轮的中间结果也保留（运行状态 NOCONV，下次同类运行成功时删掉），N 时删除。
 --   P40 及以后出错（运行状态 FAIL，2026-10-30）同样按 KEEP_NOCONV 保留快照和出错前最后一次提交的中间结果（P40 每轮提交）。
@@ -28260,11 +29016,15 @@ BEGIN
     COMMIT;
     CALL "MTC_CA_P_LOG_STEP"(:RunId, 'P65', 'OK', :n, '有差异的物料 / 订单数');
 
-    -- P71 发出商品与交货成本、P73 应付暂估、P74 应付暂估凭证、P70 凭证、P75 凭证与暂估校验
+    -- P71 发出商品与交货成本、P72 应收暂估 AR01 / AR02（2026-12-01）、P73 应付暂估、P74 应付暂估凭证、P70 凭证、P75 凭证与暂估校验
     CALL "MTC_CA_P_LOG_STEP"(:RunId, 'P71', 'RUNNING', NULL, NULL);
     CALL "MTC_CA_P71_SALES"(:RunId, n);
     COMMIT;
     CALL "MTC_CA_P_LOG_STEP"(:RunId, 'P71', 'OK', :n, '未清交货 / 退货行数');
+    CALL "MTC_CA_P_LOG_STEP"(:RunId, 'P72', 'RUNNING', NULL, NULL);
+    CALL "MTC_CA_P72_AR_ACCR"(:RunId, n);
+    COMMIT;
+    CALL "MTC_CA_P_LOG_STEP"(:RunId, 'P72', 'OK', :n, '应收暂估未清交货 / 退货行数（含非库存物料）');
     CALL "MTC_CA_P_LOG_STEP"(:RunId, 'P73', 'RUNNING', NULL, NULL);
     CALL "MTC_CA_P73_AP_ACCR"(:RunId, n);
     COMMIT;
@@ -28501,16 +29261,18 @@ CALL "MTC_CA_P_PARAM_B1_SNAP"(NULL, 'SYNC')
 -- @needs @MTC_SALORDTYPE,@MTC_OMRV,@MTC_COST_IOTYPE,OINV.U_SalOrdType,ORIN.U_SalOrdType,ODLN.U_SalOrdType,ORDN.U_SalOrdType,PDN1.U_InitPrice,PDN1.U_IsPrice
 -- =====================================================================
 -- 新成本框架：成本报表（用户 2026-10-30，设计稿 8.7；替代旧 MTC_RPT_CO* 报表）
--- 25 个只读存储过程 MTC_CA_RPT_00 … 24，B1 查询管理器里存 CALL "MTC_CA_RPT_xx"('[%0]', …) 打开，
--- 执行台“成本报表”页调同一批过程（actions.json rpt00 … rpt24），口径只有一套。
+-- 26 个只读存储过程 MTC_CA_RPT_00 … 25，B1 查询管理器里存 CALL "MTC_CA_RPT_xx"('[%0]', …) 打开，
+-- 执行台“成本报表”页调同一批过程（actions.json rpt00 … rpt25），口径只有一套。
 --
 -- 通用约定：
 --   · 参数全部 NVARCHAR，留空 = 全部；多个值用英文逗号（中文逗号也认）；物料编码、订单号、业务伙伴等代码按开头匹配，值前加 = 精确匹配（如 =A1）。
 --   · 账期 FcFrom / FcTo（OFPR.Code）：FcFrom 空 = 最近一个已计算账期，FcTo 空 = FcFrom。单期报表只有 Fc；对比账期 CmpFc 空 = 上期。
 --   · 取哪次运行（MTC_CA_F_RPT_RUN）：账期已生成凭单 → MTC_CA_PERIOD.PostRunId，否则 → CalcRunId（最近一次成功的正式运行）；
 --     不跟执行台顶栏所选的运行走，网页和 SAP 看到的永远一样。承接账期（BOOTSTRAP_FC）及以前取旧框架回填的历史运行（RunType H，
---     22_legacy_load.sql，用户 2026-11-02），从上线（2024-12）起连续可查；历史期 R08 / R11 / R14 / R17 / R18 没有数据，返回一行提示。
+--     22_legacy_load.sql，用户 2026-11-02），从上线（2024-12）起连续可查；历史期 R08 / R11 / R14 / R17 / R18 / R25 没有数据，返回一行提示。
 --   · STYPE 显示方式：0 汇总 / 1 明细 / 2… 各报表在头注释里写明。NonZero = Y 只显示有数量或金额的行。
+--   · 金额、数量输出一律 CAST(ROUND(x, s) AS DECIMAL(19,s))：HANA 把 DECIMAL 转成更少小数位时截断不四舍五入，结果表存 6 位小数，
+--     直接 CAST 会少一分（用户 2026-11-23：2026-09 回填 1,880 张订单完工成本各少 0.01）。新写的报表照此。
 --   · 四项成本要素：材料 / 人工 / 制造 / 委外；列名用“·”分组（执行台拆成两行表头）。
 --   · 过程只读（READS SQL DATA），只返回一个结果集，不写任何表；执行台在只读事务里 CALL。
 --   · 业务口径参数（委外订单类型、样品销售类型、国内 / 国外客户）一律读 MTC_CA_C_PARAM，不写死。
@@ -28761,30 +29523,30 @@ BEGIN
                CASE WHEN :st = '0' THEN MAX("Lv") END AS "层级",
                CAST(SUM("BQ") AS DECIMAL(19,6)) AS "期初·数量",
                CAST(SUM("BMat" + "BLab" + "BMfg" + "BSub") / NULLIF(CASE WHEN :st = '0' THEN SUM("BQ") END, 0) AS DECIMAL(19,6)) AS "期初·单价",
-               CAST(SUM("BMat" + "BLab" + "BMfg" + "BSub") AS DECIMAL(19,2)) AS "期初·金额",
-               CAST(SUM("BMat") AS DECIMAL(19,2)) AS "期初·材料", CAST(SUM("BLab") AS DECIMAL(19,2)) AS "期初·人工",
-               CAST(SUM("BMfg") AS DECIMAL(19,2)) AS "期初·制造", CAST(SUM("BSub") AS DECIMAL(19,2)) AS "期初·委外",
+               CAST(ROUND(SUM("BMat" + "BLab" + "BMfg" + "BSub"), 2) AS DECIMAL(19,2)) AS "期初·金额",
+               CAST(ROUND(SUM("BMat"), 2) AS DECIMAL(19,2)) AS "期初·材料", CAST(ROUND(SUM("BLab"), 2) AS DECIMAL(19,2)) AS "期初·人工",
+               CAST(ROUND(SUM("BMfg"), 2) AS DECIMAL(19,2)) AS "期初·制造", CAST(ROUND(SUM("BSub"), 2) AS DECIMAL(19,2)) AS "期初·委外",
                CAST(SUM("IQ") AS DECIMAL(19,6)) AS "入库·数量",
                CAST(SUM("IMat" + "ILab" + "IMfg" + "ISub") / NULLIF(CASE WHEN :st = '0' THEN SUM("IQ") END, 0) AS DECIMAL(19,6)) AS "入库·单价",
-               CAST(SUM("IMat" + "ILab" + "IMfg" + "ISub") AS DECIMAL(19,2)) AS "入库·金额",
-               CAST(SUM("IMat") AS DECIMAL(19,2)) AS "入库·材料", CAST(SUM("ILab") AS DECIMAL(19,2)) AS "入库·人工",
-               CAST(SUM("IMfg") AS DECIMAL(19,2)) AS "入库·制造", CAST(SUM("ISub") AS DECIMAL(19,2)) AS "入库·委外",
+               CAST(ROUND(SUM("IMat" + "ILab" + "IMfg" + "ISub"), 2) AS DECIMAL(19,2)) AS "入库·金额",
+               CAST(ROUND(SUM("IMat"), 2) AS DECIMAL(19,2)) AS "入库·材料", CAST(ROUND(SUM("ILab"), 2) AS DECIMAL(19,2)) AS "入库·人工",
+               CAST(ROUND(SUM("IMfg"), 2) AS DECIMAL(19,2)) AS "入库·制造", CAST(ROUND(SUM("ISub"), 2) AS DECIMAL(19,2)) AS "入库·委外",
                CAST(SUM("OQ") AS DECIMAL(19,6)) AS "出库·数量",
                CAST(SUM("OMat" + "OLab" + "OMfg" + "OSub") / NULLIF(CASE WHEN :st = '0' THEN SUM("OQ") END, 0) AS DECIMAL(19,6)) AS "出库·单价",
-               CAST(SUM("OMat" + "OLab" + "OMfg" + "OSub") AS DECIMAL(19,2)) AS "出库·金额",
-               CAST(SUM("OMat") AS DECIMAL(19,2)) AS "出库·材料", CAST(SUM("OLab") AS DECIMAL(19,2)) AS "出库·人工",
-               CAST(SUM("OMfg") AS DECIMAL(19,2)) AS "出库·制造", CAST(SUM("OSub") AS DECIMAL(19,2)) AS "出库·委外",
+               CAST(ROUND(SUM("OMat" + "OLab" + "OMfg" + "OSub"), 2) AS DECIMAL(19,2)) AS "出库·金额",
+               CAST(ROUND(SUM("OMat"), 2) AS DECIMAL(19,2)) AS "出库·材料", CAST(ROUND(SUM("OLab"), 2) AS DECIMAL(19,2)) AS "出库·人工",
+               CAST(ROUND(SUM("OMfg"), 2) AS DECIMAL(19,2)) AS "出库·制造", CAST(ROUND(SUM("OSub"), 2) AS DECIMAL(19,2)) AS "出库·委外",
                CAST(SUM("EQ") AS DECIMAL(19,6)) AS "期末·数量",
                CAST(SUM("EMat" + "ELab" + "EMfg" + "ESub") / NULLIF(CASE WHEN :st = '0' THEN SUM("EQ") END, 0) AS DECIMAL(19,6)) AS "期末·单价",
-               CAST(SUM("EMat" + "ELab" + "EMfg" + "ESub") AS DECIMAL(19,2)) AS "期末·金额",
-               CAST(SUM("EMat") AS DECIMAL(19,2)) AS "期末·材料", CAST(SUM("ELab") AS DECIMAL(19,2)) AS "期末·人工",
-               CAST(SUM("EMfg") AS DECIMAL(19,2)) AS "期末·制造", CAST(SUM("ESub") AS DECIMAL(19,2)) AS "期末·委外",
-               CAST(SUM("CPur") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·采购", CAST(SUM("CPrd") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·生产入库",
-               CAST(SUM("CIss") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·生产领用", CAST(SUM("CWw") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·委外发出",
-               CAST(SUM("CSal") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·销售及退货", CAST(SUM("CTrf") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·形态转换",
-               CAST(SUM("CMov") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·转储", CAST(SUM("COth") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·其他出入库",
-               CAST(SUM("CCnt") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·盘点", CAST(SUM("CRev") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·重估及差异",
-               CAST(SUM("CTail") AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·尾差结转",
+               CAST(ROUND(SUM("EMat" + "ELab" + "EMfg" + "ESub"), 2) AS DECIMAL(19,2)) AS "期末·金额",
+               CAST(ROUND(SUM("EMat"), 2) AS DECIMAL(19,2)) AS "期末·材料", CAST(ROUND(SUM("ELab"), 2) AS DECIMAL(19,2)) AS "期末·人工",
+               CAST(ROUND(SUM("EMfg"), 2) AS DECIMAL(19,2)) AS "期末·制造", CAST(ROUND(SUM("ESub"), 2) AS DECIMAL(19,2)) AS "期末·委外",
+               CAST(ROUND(SUM("CPur"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·采购", CAST(ROUND(SUM("CPrd"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·生产入库",
+               CAST(ROUND(SUM("CIss"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·生产领用", CAST(ROUND(SUM("CWw"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·委外发出",
+               CAST(ROUND(SUM("CSal"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·销售及退货", CAST(ROUND(SUM("CTrf"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·形态转换",
+               CAST(ROUND(SUM("CMov"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·转储", CAST(ROUND(SUM("COth"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·其他出入库",
+               CAST(ROUND(SUM("CCnt"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·盘点", CAST(ROUND(SUM("CRev"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·重估及差异",
+               CAST(ROUND(SUM("CTail"), 2) AS DECIMAL(19,2)) AS "本期收发（增 + 减 −）·尾差结转",
                "SK"
           FROM :base2
          GROUP BY "KCode", "SK";
@@ -28881,7 +29643,7 @@ BEGIN
                CAST(NULL AS INTEGER) AS "行号", CAST(NULL AS NVARCHAR(10)) AS "交易类型", CAST(NULL AS NVARCHAR(20)) AS "业务类型", CAST(NULL AS NVARCHAR(8)) AS "仓库",
                CAST(NULL AS NVARCHAR(50)) AS "订单号 Num", CAST(NULL AS NVARCHAR(10)) AS "订单类型",
                CAST(NULL AS DECIMAL(19,6)) AS "入库·数量", CAST(NULL AS DECIMAL(19,2)) AS "入库·金额", CAST(NULL AS DECIMAL(19,6)) AS "出库·数量", CAST(NULL AS DECIMAL(19,2)) AS "出库·金额",
-               CAST(B."Q" AS DECIMAL(19,6)) AS "结存·数量", CAST(B."A" AS DECIMAL(19,2)) AS "结存·金额",
+               CAST(B."Q" AS DECIMAL(19,6)) AS "结存·数量", CAST(ROUND(B."A", 2) AS DECIMAL(19,2)) AS "结存·金额",
                CAST(NULL AS DECIMAL(19,2)) AS "本行·材料", CAST(NULL AS DECIMAL(19,2)) AS "本行·人工", CAST(NULL AS DECIMAL(19,2)) AS "本行·制造", CAST(NULL AS DECIMAL(19,2)) AS "本行·委外",
                CAST(NULL AS NVARCHAR(200)) AS "定价来源", '0000-00' AS "SF", CAST(NULL AS DATE) AS "SD", CAST(-1 AS BIGINT) AS "SL"
           FROM :beg B
@@ -28890,10 +29652,10 @@ BEGIN
         UNION ALL
         SELECT B."FcCode", B."ItemCode", B."DocDate", B."ObjType", B."DocNum", B."LineNum", B."TransCode", B."BusiType", B."WhsCode",
                B."OrderNum", B."WorType",
-               CASE WHEN B."Dir" = 'I' THEN CAST(B."Qty" AS DECIMAL(19,6)) END, CASE WHEN B."Dir" = 'I' THEN CAST(B."Amount" AS DECIMAL(19,2)) END,
-               CASE WHEN B."Dir" = 'O' THEN CAST(-B."Qty" AS DECIMAL(19,6)) END, CASE WHEN B."Dir" = 'O' THEN CAST(-B."Amount" AS DECIMAL(19,2)) END,
-               CAST(B."BalQ" AS DECIMAL(19,6)), CAST(B."BalA" AS DECIMAL(19,2)),
-               CAST(B."MatAmt" AS DECIMAL(19,2)), CAST(B."LabAmt" AS DECIMAL(19,2)), CAST(B."MfgAmt" AS DECIMAL(19,2)), CAST(B."SubAmt" AS DECIMAL(19,2)),
+               CASE WHEN B."Dir" = 'I' THEN CAST(B."Qty" AS DECIMAL(19,6)) END, CASE WHEN B."Dir" = 'I' THEN CAST(ROUND(B."Amount", 2) AS DECIMAL(19,2)) END,
+               CASE WHEN B."Dir" = 'O' THEN CAST(-B."Qty" AS DECIMAL(19,6)) END, CASE WHEN B."Dir" = 'O' THEN CAST(ROUND(-B."Amount", 2) AS DECIMAL(19,2)) END,
+               CAST(B."BalQ" AS DECIMAL(19,6)), CAST(ROUND(B."BalA", 2) AS DECIMAL(19,2)),
+               CAST(ROUND(B."MatAmt", 2) AS DECIMAL(19,2)), CAST(ROUND(B."LabAmt", 2) AS DECIMAL(19,2)), CAST(ROUND(B."MfgAmt", 2) AS DECIMAL(19,2)), CAST(ROUND(B."SubAmt", 2) AS DECIMAL(19,2)),
                B."PriceSrc", B."FcCode", B."DocDate", B."LineId"
           FROM :bal B
          WHERE (:nTr = 0 OR EXISTS (SELECT 1 FROM :lTr X WHERE B."TransCode" = X."V"))
@@ -28944,17 +29706,17 @@ BEGIN
                M."ItemCode" AS "材料",
                CASE WHEN M."ItemCode" = '#SUBFEE' THEN '委外加工费' ELSE I."ItemName" END AS "材料名称",
                CAST(M."OpenIssQty" AS DECIMAL(19,6)) AS "期初·累计领料数量",
-               CAST(M."OpenIssMat" + M."OpenIssLab" + M."OpenIssMfg" + M."OpenIssSub" - M."OpenCarMat" - M."OpenCarLab" - M."OpenCarMfg" - M."OpenCarSub" AS DECIMAL(19,2)) AS "期初·在产品",
+               CAST(ROUND(M."OpenIssMat" + M."OpenIssLab" + M."OpenIssMfg" + M."OpenIssSub" - M."OpenCarMat" - M."OpenCarLab" - M."OpenCarMfg" - M."OpenCarSub", 2) AS DECIMAL(19,2)) AS "期初·在产品",
                CAST(M."IssQty" AS DECIMAL(19,6)) AS "本期领料·数量",
-               CAST(M."IssMat" + M."IssLab" + M."IssMfg" + M."IssSub" AS DECIMAL(19,2)) AS "本期领料·金额",
+               CAST(ROUND(M."IssMat" + M."IssLab" + M."IssMfg" + M."IssSub", 2) AS DECIMAL(19,2)) AS "本期领料·金额",
                CAST(M."Ratio" AS DECIMAL(19,6)) AS "结转比例",
-               CAST(M."CarMat" AS DECIMAL(19,2)) AS "完工转出·材料", CAST(M."CarLab" AS DECIMAL(19,2)) AS "完工转出·人工",
-               CAST(M."CarMfg" AS DECIMAL(19,2)) AS "完工转出·制造", CAST(M."CarSub" AS DECIMAL(19,2)) AS "完工转出·委外",
-               CAST(M."CarMat" + M."CarLab" + M."CarMfg" + M."CarSub" AS DECIMAL(19,2)) AS "完工转出·合计",
-               CAST(M."ClsMat" + M."ClsLab" + M."ClsMfg" + M."ClsSub" AS DECIMAL(19,2)) AS "关单差异",
-               CAST(M."WipMat" AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(M."WipLab" AS DECIMAL(19,2)) AS "期末在产品·人工",
-               CAST(M."WipMfg" AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(M."WipSub" AS DECIMAL(19,2)) AS "期末在产品·委外",
-               CAST(M."WipMat" + M."WipLab" + M."WipMfg" + M."WipSub" AS DECIMAL(19,2)) AS "期末在产品·合计"
+               CAST(ROUND(M."CarMat", 2) AS DECIMAL(19,2)) AS "完工转出·材料", CAST(ROUND(M."CarLab", 2) AS DECIMAL(19,2)) AS "完工转出·人工",
+               CAST(ROUND(M."CarMfg", 2) AS DECIMAL(19,2)) AS "完工转出·制造", CAST(ROUND(M."CarSub", 2) AS DECIMAL(19,2)) AS "完工转出·委外",
+               CAST(ROUND(M."CarMat" + M."CarLab" + M."CarMfg" + M."CarSub", 2) AS DECIMAL(19,2)) AS "完工转出·合计",
+               CAST(ROUND(M."ClsMat" + M."ClsLab" + M."ClsMfg" + M."ClsSub", 2) AS DECIMAL(19,2)) AS "关单差异",
+               CAST(ROUND(M."WipMat", 2) AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(ROUND(M."WipLab", 2) AS DECIMAL(19,2)) AS "期末在产品·人工",
+               CAST(ROUND(M."WipMfg", 2) AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(ROUND(M."WipSub", 2) AS DECIMAL(19,2)) AS "期末在产品·委外",
+               CAST(ROUND(M."WipMat" + M."WipLab" + M."WipMfg" + M."WipSub", 2) AS DECIMAL(19,2)) AS "期末在产品·合计"
           FROM :ord O
           JOIN "MTC_CA_R_ORDER_MAT" M ON M."RunId" = O."RunId" AND M."OrderType" = O."OrderType" AND M."OrderEntry" = O."OrderEntry"
           LEFT JOIN "OITM" I ON I."ItemCode" = M."ItemCode"
@@ -28972,22 +29734,22 @@ BEGIN
                O."ItemCode" AS "产品", O."ItemName" AS "产品名称", O."Grp" AS "物料组", O."iLevel" AS "层级", O."CardCode" AS "委外供应商",
                O."StatusAtEnd" AS "期末状态", O."ClosedInFc" AS "按关单处理",
                CAST(O."PlannedQty" AS DECIMAL(19,6)) AS "计划数", CAST(O."PrevRecvQty" AS DECIMAL(19,6)) AS "上期累计完工", CAST(O."RecvQty" AS DECIMAL(19,6)) AS "本期完工",
-               CAST(IFNULL(M."BMat", 0) AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(IFNULL(M."BLab", 0) AS DECIMAL(19,2)) AS "期初在产品·人工",
-               CAST(IFNULL(M."BMfg", 0) AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(IFNULL(M."BSub", 0) AS DECIMAL(19,2)) AS "期初在产品·委外",
-               CAST(IFNULL(M."BMat" + M."BLab" + M."BMfg" + M."BSub", 0) AS DECIMAL(19,2)) AS "期初在产品·合计",
-               CAST(IFNULL(M."IMat", 0) AS DECIMAL(19,2)) AS "本期投入·材料", CAST(IFNULL(M."ILab", 0) AS DECIMAL(19,2)) AS "本期投入·人工",
-               CAST(IFNULL(M."IMfg", 0) AS DECIMAL(19,2)) AS "本期投入·制造", CAST(IFNULL(M."ISub", 0) AS DECIMAL(19,2)) AS "本期投入·委外",
-               CAST(IFNULL(M."IMat" + M."ILab" + M."IMfg" + M."ISub", 0) AS DECIMAL(19,2)) AS "本期投入·合计",
-               CAST(O."AllocLab" AS DECIMAL(19,2)) AS "本级分摊·人工", CAST(O."AllocMfg" AS DECIMAL(19,2)) AS "本级分摊·制造",
-               CAST(O."CostMat" AS DECIMAL(19,2)) AS "完工转出·材料", CAST(O."CostLab" AS DECIMAL(19,2)) AS "完工转出·人工",
-               CAST(O."CostMfg" AS DECIMAL(19,2)) AS "完工转出·制造", CAST(O."CostSub" AS DECIMAL(19,2)) AS "完工转出·委外",
-               CAST(O."CostAmt" AS DECIMAL(19,2)) AS "完工转出·合计", CAST(O."UnitCost" AS DECIMAL(19,6)) AS "完工转出·单位成本",
-               CAST(O."CloseDifAmt" AS DECIMAL(19,2)) AS "关单差异",
-               CAST(IFNULL(M."WMat", 0) AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(IFNULL(M."WLab", 0) AS DECIMAL(19,2)) AS "期末在产品·人工",
-               CAST(IFNULL(M."WMfg", 0) AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(IFNULL(M."WSub", 0) AS DECIMAL(19,2)) AS "期末在产品·委外",
-               CAST(O."WipAmt" AS DECIMAL(19,2)) AS "期末在产品·合计",
-               CAST(IFNULL(M."BMat" + M."BLab" + M."BMfg" + M."BSub", 0) + IFNULL(M."IMat" + M."ILab" + M."IMfg" + M."ISub", 0) + O."AllocLab" + O."AllocMfg"
-                    - O."CostAmt" - O."CloseDifAmt" - O."WipAmt" AS DECIMAL(19,2)) AS "勾稽差额"
+               CAST(ROUND(IFNULL(M."BMat", 0), 2) AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(ROUND(IFNULL(M."BLab", 0), 2) AS DECIMAL(19,2)) AS "期初在产品·人工",
+               CAST(ROUND(IFNULL(M."BMfg", 0), 2) AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(ROUND(IFNULL(M."BSub", 0), 2) AS DECIMAL(19,2)) AS "期初在产品·委外",
+               CAST(ROUND(IFNULL(M."BMat" + M."BLab" + M."BMfg" + M."BSub", 0), 2) AS DECIMAL(19,2)) AS "期初在产品·合计",
+               CAST(ROUND(IFNULL(M."IMat", 0), 2) AS DECIMAL(19,2)) AS "本期投入·材料", CAST(ROUND(IFNULL(M."ILab", 0), 2) AS DECIMAL(19,2)) AS "本期投入·人工",
+               CAST(ROUND(IFNULL(M."IMfg", 0), 2) AS DECIMAL(19,2)) AS "本期投入·制造", CAST(ROUND(IFNULL(M."ISub", 0), 2) AS DECIMAL(19,2)) AS "本期投入·委外",
+               CAST(ROUND(IFNULL(M."IMat" + M."ILab" + M."IMfg" + M."ISub", 0), 2) AS DECIMAL(19,2)) AS "本期投入·合计",
+               CAST(ROUND(O."AllocLab", 2) AS DECIMAL(19,2)) AS "本级分摊·人工", CAST(ROUND(O."AllocMfg", 2) AS DECIMAL(19,2)) AS "本级分摊·制造",
+               CAST(ROUND(O."CostMat", 2) AS DECIMAL(19,2)) AS "完工转出·材料", CAST(ROUND(O."CostLab", 2) AS DECIMAL(19,2)) AS "完工转出·人工",
+               CAST(ROUND(O."CostMfg", 2) AS DECIMAL(19,2)) AS "完工转出·制造", CAST(ROUND(O."CostSub", 2) AS DECIMAL(19,2)) AS "完工转出·委外",
+               CAST(ROUND(O."CostAmt", 2) AS DECIMAL(19,2)) AS "完工转出·合计", CAST(O."UnitCost" AS DECIMAL(19,6)) AS "完工转出·单位成本",
+               CAST(ROUND(O."CloseDifAmt", 2) AS DECIMAL(19,2)) AS "关单差异",
+               CAST(ROUND(IFNULL(M."WMat", 0), 2) AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(ROUND(IFNULL(M."WLab", 0), 2) AS DECIMAL(19,2)) AS "期末在产品·人工",
+               CAST(ROUND(IFNULL(M."WMfg", 0), 2) AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(ROUND(IFNULL(M."WSub", 0), 2) AS DECIMAL(19,2)) AS "期末在产品·委外",
+               CAST(ROUND(O."WipAmt", 2) AS DECIMAL(19,2)) AS "期末在产品·合计",
+               CAST(ROUND(IFNULL(M."BMat" + M."BLab" + M."BMfg" + M."BSub", 0) + IFNULL(M."IMat" + M."ILab" + M."IMfg" + M."ISub", 0) + O."AllocLab" + O."AllocMfg"
+                    - O."CostAmt" - O."CloseDifAmt" - O."WipAmt", 2) AS DECIMAL(19,2)) AS "勾稽差额"
           FROM :ord O
           LEFT JOIN :mat M ON M."RunId" = O."RunId" AND M."OrderType" = O."OrderType" AND M."OrderEntry" = O."OrderEntry"
          ORDER BY O."FcCode", O."iLevel", O."OrderType", O."OrderEntry";
@@ -29009,6 +29771,8 @@ END
 --       本级分摊四项合计 = 完工成本·合计（用户 2026-11-11）。
 --       入库单价 = 完工入库行（R_LINE Cat = RCPT）的金额合计 ÷ 数量合计，用来核对单位成本·合计：入库行按订单成本 × 行数量 ÷ 本期入库数分摊、
 --       尾差挤数量最大的行，正常两者只差分位；差得多说明入库行和订单成本没对上（用户 2026-11-11）。
+--       产品 × 订单加“订单日期”（B1 过账日期）、“关单日期”（B1 关闭日期，计算时订单已关闭才有；取运行快照 S_ORDER，
+--       计算后才关单的要重新计算才显示；取消的订单不显示）（用户 2026-11-23）。
 -- 勾稽：总成本 = R01 完工转出合计 = R03 生产入库（V01）；不加条件时本级分摊·制造 / 人工合计 = R06 已分配（V04）。
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE "MTC_CA_RPT_02_PRODCOST" (
@@ -29025,11 +29789,14 @@ BEGIN
     ord = SELECT U."FcCode", O."RunId", O."OrderType", O."OrderEntry", S."OrderNum", O."WorType", O."ItemCode", M."ItemName",
                  TO_NVARCHAR(M."ItmsGrpCod") AS "Grp", G."ItmsGrpNam" AS "GrpName", O."iLevel",
                  O."RecvQty", O."CostMat", O."CostLab", O."CostMfg", O."CostSub", O."CostAmt", O."AllocLab", O."AllocMfg",
-                 IFNULL(F."CarSub", 0) AS "OwnSub", IFNULL(RC."Qty", 0) AS "RcptQty", IFNULL(RC."Amt", 0) AS "RcptAmt"
+                 IFNULL(F."CarSub", 0) AS "OwnSub", IFNULL(RC."Qty", 0) AS "RcptQty", IFNULL(RC."Amt", 0) AS "RcptAmt",
+                 S."PostDate", CASE WHEN S."B1Status" = 'L' THEN S."CloseDate" END AS "CloseDate"
             FROM :runs U
             JOIN "MTC_CA_R_ORDER" O ON O."RunId" = U."RunId"
             LEFT JOIN "MTC_CA_S_ORDER" S ON S."RunId" = O."RunId" AND S."OrderType" = O."OrderType" AND S."OrderEntry" = O."OrderEntry"
-            LEFT JOIN "MTC_CA_R_ORDER_MAT" F ON F."RunId" = O."RunId" AND F."OrderType" = O."OrderType" AND F."OrderEntry" = O."OrderEntry" AND F."ItemCode" = '#SUBFEE'
+            LEFT JOIN (SELECT "RunId", "OrderType", "OrderEntry", SUM("CarSub") AS "CarSub" FROM "MTC_CA_R_ORDER_MAT"   -- 本级委外 = 加工费 + 历史期 WW03 对齐调整（22_legacy_load.sql）
+                         WHERE "ItemCode" IN ('#SUBFEE', '#WW03ADJ') AND "RunId" IN (SELECT "RunId" FROM :runs) GROUP BY "RunId", "OrderType", "OrderEntry") F
+                   ON F."RunId" = O."RunId" AND F."OrderType" = O."OrderType" AND F."OrderEntry" = O."OrderEntry"
             LEFT JOIN (SELECT L."RunId", L."OrderType", L."OrderEntry", SUM(L."Qty") AS "Qty", SUM(L."Amount") AS "Amt"
                          FROM "MTC_CA_R_LINE" L
                         WHERE L."Cat" = 'RCPT' AND L."RunId" IN (SELECT "RunId" FROM :runs)
@@ -29046,13 +29813,14 @@ BEGIN
         SELECT "ItemCode" AS "产品", "ItemName" AS "名称", "FcCode" AS "账期",
                "MTC_CA_F_RPT_OTNAME"("OrderType") AS "订单单据", "OrderNum" AS "订单号 Num",
                "OrderEntry" AS "订单 Entry", "MTC_CA_F_RPT_WTNAME"("WorType") AS "订单类型",
+               "PostDate" AS "订单日期", "CloseDate" AS "关单日期",
                CAST("RecvQty" AS DECIMAL(19,6)) AS "完工数量",
-               CAST("CostMat" AS DECIMAL(19,2)) AS "完工成本·材料", CAST("CostLab" AS DECIMAL(19,2)) AS "完工成本·人工",
-               CAST("CostMfg" AS DECIMAL(19,2)) AS "完工成本·制造", CAST("CostSub" AS DECIMAL(19,2)) AS "完工成本·委外",
-               CAST("CostAmt" AS DECIMAL(19,2)) AS "完工成本·合计",
-               CAST("CostAmt" - "AllocMfg" - "AllocLab" - "OwnSub" AS DECIMAL(19,2)) AS "本级分摊·材料",
-               CAST("AllocMfg" AS DECIMAL(19,2)) AS "本级分摊·制造", CAST("AllocLab" AS DECIMAL(19,2)) AS "本级分摊·人工", CAST("OwnSub" AS DECIMAL(19,2)) AS "本级分摊·委外",
-               CAST("CostMfg" - "AllocMfg" AS DECIMAL(19,2)) AS "领料带入·制造", CAST("CostLab" - "AllocLab" AS DECIMAL(19,2)) AS "领料带入·人工", CAST("CostSub" - "OwnSub" AS DECIMAL(19,2)) AS "领料带入·委外",
+               CAST(ROUND("CostMat", 2) AS DECIMAL(19,2)) AS "完工成本·材料", CAST(ROUND("CostLab", 2) AS DECIMAL(19,2)) AS "完工成本·人工",
+               CAST(ROUND("CostMfg", 2) AS DECIMAL(19,2)) AS "完工成本·制造", CAST(ROUND("CostSub", 2) AS DECIMAL(19,2)) AS "完工成本·委外",
+               CAST(ROUND("CostAmt", 2) AS DECIMAL(19,2)) AS "完工成本·合计",
+               CAST(ROUND("CostAmt", 2) - ROUND("AllocMfg", 2) - ROUND("AllocLab", 2) - ROUND("OwnSub", 2) AS DECIMAL(19,2)) AS "本级分摊·材料",   -- 各项舍入后倒挤，本级四项 = 合计
+               CAST(ROUND("AllocMfg", 2) AS DECIMAL(19,2)) AS "本级分摊·制造", CAST(ROUND("AllocLab", 2) AS DECIMAL(19,2)) AS "本级分摊·人工", CAST(ROUND("OwnSub", 2) AS DECIMAL(19,2)) AS "本级分摊·委外",
+               CAST(ROUND("CostMfg" - "AllocMfg", 2) AS DECIMAL(19,2)) AS "领料带入·制造", CAST(ROUND("CostLab" - "AllocLab", 2) AS DECIMAL(19,2)) AS "领料带入·人工", CAST(ROUND("CostSub" - "OwnSub", 2) AS DECIMAL(19,2)) AS "领料带入·委外",
                CAST("CostAmt" / NULLIF("RecvQty", 0) AS DECIMAL(19,6)) AS "单位成本·合计",
                CAST("RcptAmt" / NULLIF("RcptQty", 0) AS DECIMAL(19,6)) AS "入库单价",
                CAST("CostMat" / NULLIF("RecvQty", 0) AS DECIMAL(19,6)) AS "单位成本·材料", CAST("CostLab" / NULLIF("RecvQty", 0) AS DECIMAL(19,6)) AS "单位成本·人工",
@@ -29061,18 +29829,18 @@ BEGIN
     ELSE
         SELECT "FcCode" AS "账期", "Grp" AS "物料组", MAX("GrpName") AS "物料组名称", "ItemCode" AS "产品", MAX("ItemName") AS "名称", MAX("iLevel") AS "层级",
                COUNT(*) AS "订单数", CAST(SUM("RecvQty") AS DECIMAL(19,6)) AS "完工数量",
-               CAST(SUM("CostMat") AS DECIMAL(19,2)) AS "完工成本·材料", CAST(SUM("CostLab") AS DECIMAL(19,2)) AS "完工成本·人工",
-               CAST(SUM("CostMfg") AS DECIMAL(19,2)) AS "完工成本·制造", CAST(SUM("CostSub") AS DECIMAL(19,2)) AS "完工成本·委外",
-               CAST(SUM("CostAmt") AS DECIMAL(19,2)) AS "完工成本·合计",
-               CAST(SUM("CostAmt" - "AllocMfg" - "AllocLab" - "OwnSub") AS DECIMAL(19,2)) AS "本级分摊·材料",
-               CAST(SUM("AllocMfg") AS DECIMAL(19,2)) AS "本级分摊·制造", CAST(SUM("AllocLab") AS DECIMAL(19,2)) AS "本级分摊·人工", CAST(SUM("OwnSub") AS DECIMAL(19,2)) AS "本级分摊·委外",
-               CAST(SUM("CostMfg" - "AllocMfg") AS DECIMAL(19,2)) AS "领料带入·制造", CAST(SUM("CostLab" - "AllocLab") AS DECIMAL(19,2)) AS "领料带入·人工", CAST(SUM("CostSub" - "OwnSub") AS DECIMAL(19,2)) AS "领料带入·委外",
+               CAST(ROUND(SUM("CostMat"), 2) AS DECIMAL(19,2)) AS "完工成本·材料", CAST(ROUND(SUM("CostLab"), 2) AS DECIMAL(19,2)) AS "完工成本·人工",
+               CAST(ROUND(SUM("CostMfg"), 2) AS DECIMAL(19,2)) AS "完工成本·制造", CAST(ROUND(SUM("CostSub"), 2) AS DECIMAL(19,2)) AS "完工成本·委外",
+               CAST(SUM(ROUND("CostAmt", 2)) AS DECIMAL(19,2)) AS "完工成本·合计",   -- 合计和本级四项逐单舍入再加总，= 订单明细各行之和（用户 2026-11-24）
+               CAST(SUM(ROUND("CostAmt", 2) - ROUND("AllocMfg", 2) - ROUND("AllocLab", 2) - ROUND("OwnSub", 2)) AS DECIMAL(19,2)) AS "本级分摊·材料",
+               CAST(SUM(ROUND("AllocMfg", 2)) AS DECIMAL(19,2)) AS "本级分摊·制造", CAST(SUM(ROUND("AllocLab", 2)) AS DECIMAL(19,2)) AS "本级分摊·人工", CAST(SUM(ROUND("OwnSub", 2)) AS DECIMAL(19,2)) AS "本级分摊·委外",
+               CAST(ROUND(SUM("CostMfg" - "AllocMfg"), 2) AS DECIMAL(19,2)) AS "领料带入·制造", CAST(ROUND(SUM("CostLab" - "AllocLab"), 2) AS DECIMAL(19,2)) AS "领料带入·人工", CAST(ROUND(SUM("CostSub" - "OwnSub"), 2) AS DECIMAL(19,2)) AS "领料带入·委外",
                CAST(SUM("CostAmt") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·合计",
                CAST(SUM("RcptAmt") / NULLIF(SUM("RcptQty"), 0) AS DECIMAL(19,6)) AS "入库单价",
                CAST(SUM("CostMat") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·材料", CAST(SUM("CostLab") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·人工",
                CAST(SUM("CostMfg") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·制造", CAST(SUM("CostSub") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·委外",
-               CAST(SUM("CostMat") * 100 / NULLIF(SUM("CostAmt"), 0) AS DECIMAL(19,2)) AS "构成 %·材料", CAST(SUM("CostLab") * 100 / NULLIF(SUM("CostAmt"), 0) AS DECIMAL(19,2)) AS "构成 %·人工",
-               CAST(SUM("CostMfg") * 100 / NULLIF(SUM("CostAmt"), 0) AS DECIMAL(19,2)) AS "构成 %·制造", CAST(SUM("CostSub") * 100 / NULLIF(SUM("CostAmt"), 0) AS DECIMAL(19,2)) AS "构成 %·委外"
+               CAST(ROUND(SUM("CostMat") * 100 / NULLIF(SUM("CostAmt"), 0), 2) AS DECIMAL(19,2)) AS "构成 %·材料", CAST(ROUND(SUM("CostLab") * 100 / NULLIF(SUM("CostAmt"), 0), 2) AS DECIMAL(19,2)) AS "构成 %·人工",
+               CAST(ROUND(SUM("CostMfg") * 100 / NULLIF(SUM("CostAmt"), 0), 2) AS DECIMAL(19,2)) AS "构成 %·制造", CAST(ROUND(SUM("CostSub") * 100 / NULLIF(SUM("CostAmt"), 0), 2) AS DECIMAL(19,2)) AS "构成 %·委外"
           FROM :ord
          GROUP BY "FcCode", "Grp", "ItemCode"
          ORDER BY "FcCode", LPAD(IFNULL("Grp", ''), 10, '0'), "ItemCode";
@@ -29133,9 +29901,9 @@ BEGIN
     IF :STYPE = '2' THEN
         SELECT L."Prod" AS "产品", MAX(P."ItemName") AS "产品名称", L."ItemCode" AS "材料", MAX(M."ItemName") AS "材料名称", COUNT(DISTINCT L."OrderType" || L."OrderEntry") AS "订单数",
                CAST(-SUM(L."Qty") AS DECIMAL(19,6)) AS "耗用·数量", CAST(-SUM(L."Amount") / NULLIF(-SUM(L."Qty"), 0) AS DECIMAL(19,6)) AS "耗用·单价",
-               CAST(-SUM(L."Amount") AS DECIMAL(19,2)) AS "耗用·金额",
-               CAST(-SUM(L."MatAmt") AS DECIMAL(19,2)) AS "构成·材料", CAST(-SUM(L."LabAmt") AS DECIMAL(19,2)) AS "构成·人工",
-               CAST(-SUM(L."MfgAmt") AS DECIMAL(19,2)) AS "构成·制造", CAST(-SUM(L."SubAmt") AS DECIMAL(19,2)) AS "构成·委外"
+               CAST(ROUND(-SUM(L."Amount"), 2) AS DECIMAL(19,2)) AS "耗用·金额",
+               CAST(ROUND(-SUM(L."MatAmt"), 2) AS DECIMAL(19,2)) AS "构成·材料", CAST(ROUND(-SUM(L."LabAmt"), 2) AS DECIMAL(19,2)) AS "构成·人工",
+               CAST(ROUND(-SUM(L."MfgAmt"), 2) AS DECIMAL(19,2)) AS "构成·制造", CAST(ROUND(-SUM(L."SubAmt"), 2) AS DECIMAL(19,2)) AS "构成·委外"
           FROM :lnx2 L LEFT JOIN "OITM" M ON M."ItemCode" = L."ItemCode" LEFT JOIN "OITM" P ON P."ItemCode" = L."Prod"
          WHERE L."OrderEntry" IS NOT NULL
          GROUP BY L."Prod", L."ItemCode" ORDER BY L."Prod", L."ItemCode";
@@ -29144,7 +29912,7 @@ BEGIN
                MAX("MTC_CA_F_RPT_OTNAME"(L."OrderType")) AS "订单单据", L."OrderNum" AS "订单号 Num", MAX("MTC_CA_F_RPT_WTNAME"(L."WorType")) AS "订单类型", L."Prod" AS "产品", MAX(P."ItemName") AS "产品名称",
                CASE WHEN L."OrderEntry" IS NULL THEN L."AcctCode" END AS "科目", MAX(A."AcctName") AS "科目名称",
                CAST(-SUM(L."Qty") AS DECIMAL(19,6)) AS "耗用·数量", CAST(-SUM(L."Amount") / NULLIF(-SUM(L."Qty"), 0) AS DECIMAL(19,6)) AS "耗用·单价",
-               CAST(-SUM(L."Amount") AS DECIMAL(19,2)) AS "耗用·金额"
+               CAST(ROUND(-SUM(L."Amount"), 2) AS DECIMAL(19,2)) AS "耗用·金额"
           FROM :lnx2 L LEFT JOIN "OITM" M ON M."ItemCode" = L."ItemCode" LEFT JOIN "OITM" P ON P."ItemCode" = L."Prod"
           LEFT JOIN "OACT" A ON L."OrderEntry" IS NULL AND A."AcctCode" = L."AcctCode"
          GROUP BY L."ItemCode", L."Dest", L."FcCode", L."OrderType", L."OrderEntry", L."OrderNum", L."WorType", L."Prod",
@@ -29153,9 +29921,9 @@ BEGIN
     ELSE
         SELECT TO_NVARCHAR(MAX(M."ItmsGrpCod")) AS "物料组", L."ItemCode" AS "材料", MAX(M."ItemName") AS "材料名称", L."Dest" AS "去向",
                CAST(-SUM(L."Qty") AS DECIMAL(19,6)) AS "耗用·数量", CAST(-SUM(L."Amount") / NULLIF(-SUM(L."Qty"), 0) AS DECIMAL(19,6)) AS "耗用·单价",
-               CAST(-SUM(L."Amount") AS DECIMAL(19,2)) AS "耗用·金额",
-               CAST(-SUM(L."MatAmt") AS DECIMAL(19,2)) AS "构成·材料", CAST(-SUM(L."LabAmt") AS DECIMAL(19,2)) AS "构成·人工",
-               CAST(-SUM(L."MfgAmt") AS DECIMAL(19,2)) AS "构成·制造", CAST(-SUM(L."SubAmt") AS DECIMAL(19,2)) AS "构成·委外"
+               CAST(ROUND(-SUM(L."Amount"), 2) AS DECIMAL(19,2)) AS "耗用·金额",
+               CAST(ROUND(-SUM(L."MatAmt"), 2) AS DECIMAL(19,2)) AS "构成·材料", CAST(ROUND(-SUM(L."LabAmt"), 2) AS DECIMAL(19,2)) AS "构成·人工",
+               CAST(ROUND(-SUM(L."MfgAmt"), 2) AS DECIMAL(19,2)) AS "构成·制造", CAST(ROUND(-SUM(L."SubAmt"), 2) AS DECIMAL(19,2)) AS "构成·委外"
           FROM :lnx2 L LEFT JOIN "OITM" M ON M."ItemCode" = L."ItemCode"
          GROUP BY L."ItemCode", L."Dest"
          ORDER BY L."ItemCode", CASE L."Dest" WHEN '生产' THEN 1 WHEN '返工' THEN 2 WHEN '委外' THEN 3 WHEN '试打' THEN 4 WHEN '其他出入库' THEN 5
@@ -29206,9 +29974,9 @@ BEGIN
     IF :STYPE = '0' THEN
         SELECT L."BusiType" AS "领用类型编码", MAX(C."Name") AS "领用类型名称", L."OcrCode" AS "部门编码", MAX(P."PrcName") AS "部门名称",
                L."AcctCode" AS "其他领用科目编码", MAX(A."AcctName") AS "其他领用科目名称", COUNT(*) AS "行数",
-               CAST(-SUM(L."Amount") AS DECIMAL(19,2)) AS "成本金额",
-               CAST(-SUM(L."MatAmt") AS DECIMAL(19,2)) AS "构成·材料", CAST(-SUM(L."LabAmt") AS DECIMAL(19,2)) AS "构成·人工",
-               CAST(-SUM(L."MfgAmt") AS DECIMAL(19,2)) AS "构成·制造", CAST(-SUM(L."SubAmt") AS DECIMAL(19,2)) AS "构成·委外"
+               CAST(ROUND(-SUM(L."Amount"), 2) AS DECIMAL(19,2)) AS "成本金额",
+               CAST(ROUND(-SUM(L."MatAmt"), 2) AS DECIMAL(19,2)) AS "构成·材料", CAST(ROUND(-SUM(L."LabAmt"), 2) AS DECIMAL(19,2)) AS "构成·人工",
+               CAST(ROUND(-SUM(L."MfgAmt"), 2) AS DECIMAL(19,2)) AS "构成·制造", CAST(ROUND(-SUM(L."SubAmt"), 2) AS DECIMAL(19,2)) AS "构成·委外"
           FROM :lnx L
           LEFT JOIN "@U_CIOTRN" C ON C."Code" = L."BusiType"
           LEFT JOIN "OPRC" P ON P."PrcCode" = L."OcrCode"
@@ -29245,9 +30013,9 @@ BEGIN
         SELECT L."FcCode" AS "账期", L."ObjType" AS "单据类型", T9."DocName" AS "单据类型名称", L."DocEntry" AS "单号 Entry", L."DocNum" AS "单号 Num", L."LineNum" AS "行号",
                L."DocDate" AS "过账日期", L."BusiType" AS "领用类型编码", C."Name" AS "领用类型名称", L."TransCode" AS "成本类型编码",
                L."ItemCode" AS "物料编码", L."ItemName" AS "物料名称", TO_NVARCHAR(L."ItmsGrpCod") AS "物料组编码",
-               CAST(-L."Qty" AS DECIMAL(19,6)) AS "数量", CAST(L."Price" AS DECIMAL(19,6)) AS "成本单价", CAST(-L."Amount" AS DECIMAL(19,2)) AS "成本金额",
-               CAST(-L."MatAmt" AS DECIMAL(19,2)) AS "构成·材料", CAST(-L."LabAmt" AS DECIMAL(19,2)) AS "构成·人工",
-               CAST(-L."MfgAmt" AS DECIMAL(19,2)) AS "构成·制造", CAST(-L."SubAmt" AS DECIMAL(19,2)) AS "构成·委外",
+               CAST(-L."Qty" AS DECIMAL(19,6)) AS "数量", CAST(L."Price" AS DECIMAL(19,6)) AS "成本单价", CAST(ROUND(-L."Amount", 2) AS DECIMAL(19,2)) AS "成本金额",
+               CAST(ROUND(-L."MatAmt", 2) AS DECIMAL(19,2)) AS "构成·材料", CAST(ROUND(-L."LabAmt", 2) AS DECIMAL(19,2)) AS "构成·人工",
+               CAST(ROUND(-L."MfgAmt", 2) AS DECIMAL(19,2)) AS "构成·制造", CAST(ROUND(-L."SubAmt", 2) AS DECIMAL(19,2)) AS "构成·委外",
                L."OcrCode" AS "部门编码", P."PrcName" AS "部门名称", E."Project" AS "研发项目编码", R."PrjName" AS "研发项目名称",
                L."SharedPool" AS "公摊费用池", L."WhsCode" AS "仓库代码", W."WhsName" AS "仓库名称", L."iLevel" AS "层级",
                G."StockAct" AS "库存科目编码", A1."AcctName" AS "库存科目名称", L."AcctCode" AS "其他领用科目编码", A2."AcctName" AS "其他领用科目名称",
@@ -29312,9 +30080,9 @@ BEGIN
               LEFT JOIN "MTC_CA_S_HOURS" H ON H."RunId" = O."RunId" AND H."ItemCode" = O."ItemCode";
         SELECT D."FcCode" AS "账期", D."PoolCode" AS "费用池", MAX(C."PoolName") AS "费用池名称", D."ItemCode" AS "产品", MAX(M."ItemName") AS "产品名称",
                D."State" AS "分摊状态", CAST(MAX(D."UH") AS DECIMAL(19,6)) AS "单位工时", COUNT(*) AS "订单数", CAST(SUM(D."RecvQty") AS DECIMAL(19,6)) AS "本期入库数",
-               CAST(SUM(D."W") AS DECIMAL(19,6)) AS "工时", CAST(SUM(D."W") * 100 / NULLIF(MAX(P."TotW"), 0) AS DECIMAL(19,4)) AS "占池工时 %",
-               CAST(SUM(D."Mfg") AS DECIMAL(19,2)) AS "分摊·制造", CAST(SUM(D."Lab") AS DECIMAL(19,2)) AS "分摊·人工",
-               CAST(SUM(D."Mfg") + SUM(D."Lab") AS DECIMAL(19,2)) AS "分摊·合计",
+               CAST(SUM(D."W") AS DECIMAL(19,6)) AS "工时", CAST(ROUND(SUM(D."W") * 100 / NULLIF(MAX(P."TotW"), 0), 4) AS DECIMAL(19,4)) AS "占池工时 %",
+               CAST(ROUND(SUM(D."Mfg"), 2) AS DECIMAL(19,2)) AS "分摊·制造", CAST(ROUND(SUM(D."Lab"), 2) AS DECIMAL(19,2)) AS "分摊·人工",
+               CAST(ROUND(SUM(D."Mfg") + SUM(D."Lab"), 2) AS DECIMAL(19,2)) AS "分摊·合计",
                CAST((SUM(D."Mfg") + SUM(D."Lab")) / NULLIF(SUM(D."RecvQty"), 0) AS DECIMAL(19,6)) AS "每件费用",
                CAST((SUM(D."Mfg") + SUM(D."Lab")) / NULLIF(SUM(D."W"), 0) AS DECIMAL(19,6)) AS "每工时费用"
           FROM :d D
@@ -29329,7 +30097,7 @@ BEGIN
                "MTC_CA_F_RPT_OTNAME"(A."OrderType") AS "订单单据", S."OrderNum" AS "订单号 Num", A."OrderEntry" AS "订单 Entry", "MTC_CA_F_RPT_WTNAME"(S."WorType") AS "订单类型",
                S."ItemCode" AS "产品", M."ItemName" AS "产品名称",
                CAST(A."Hours" AS DECIMAL(19,6)) AS "单位工时", CAST(A."RecvQty" AS DECIMAL(19,6)) AS "本期入库数", CAST(A."Weight" AS DECIMAL(19,6)) AS "工时",
-               CAST(A."Ratio" * 100 AS DECIMAL(19,4)) AS "占池比例 %", CAST(A."Amount" AS DECIMAL(19,2)) AS "分摊金额"
+               CAST(ROUND(A."Ratio" * 100, 4) AS DECIMAL(19,4)) AS "占池比例 %", CAST(ROUND(A."Amount", 2) AS DECIMAL(19,2)) AS "分摊金额"
           FROM :runs U
           JOIN "MTC_CA_R_ALLOC" A ON A."RunId" = U."RunId"
           LEFT JOIN "MTC_CA_S_ORDER" S ON S."RunId" = A."RunId" AND S."OrderType" = A."OrderType" AND S."OrderEntry" = A."OrderEntry"
@@ -29368,7 +30136,7 @@ BEGIN
                CASE S."Src" WHEN 'JDT' THEN '凭证' WHEN 'MRV' THEN '库存重估' WHEN 'PROWW' THEN '委外重估' WHEN 'SHARED' THEN '公摊材料' WHEN 'CLOSEDIF' THEN '关单差异' WHEN 'WWHIST' THEN '历史委外差异' ELSE S."Src" END AS "来源",
                S."SrcTrans" AS "凭证代码 / 交易类型", S."AcctCode" AS "科目", A."AcctName" AS "科目名称", S."OcrCode" AS "成本中心", S."DocDate" AS "日期",
                "MTC_CA_F_RPT_DTNAME"(S."SrcObj") AS "单据类型", S."DocNum" AS "单号 Num", S."JdtNum" AS "凭证编号 Number", S."SrcKey" AS "来源键",
-               S."ItemCode" AS "物料", CAST(S."Qty" AS DECIMAL(19,6)) AS "数量", CAST(S."Amount" AS DECIMAL(19,2)) AS "金额", S."Note" AS "备注"
+               S."ItemCode" AS "物料", CAST(S."Qty" AS DECIMAL(19,6)) AS "数量", CAST(ROUND(S."Amount", 2) AS DECIMAL(19,2)) AS "金额", S."Note" AS "备注"
           FROM :src S
           LEFT JOIN "MTC_CA_C_POOL" C ON C."PoolCode" = S."PoolCode"
           LEFT JOIN "OACT" A ON A."AcctCode" = S."AcctCode"
@@ -29386,9 +30154,9 @@ BEGIN
         alP = SELECT "RunId", "PoolCode", "Elem", SUM("Amount") AS "Amt", COUNT(*) AS "Cnt", SUM("Weight") AS "W"
                FROM "MTC_CA_R_ALLOC" WHERE "RunId" IN (SELECT "RunId" FROM :runs) GROUP BY "RunId", "PoolCode", "Elem";
         SELECT P."FcCode" AS "账期", P."PoolCode" AS "费用池", C."PoolName" AS "费用池名称", CASE P."Elem" WHEN 'MFG' THEN '制造' ELSE '人工' END AS "要素",
-               CAST(P."SJdt" AS DECIMAL(19,2)) AS "归集·凭证", CAST(P."SMrv" AS DECIMAL(19,2)) AS "归集·库存重估", CAST(P."SWw" AS DECIMAL(19,2)) AS "归集·委外重估",
-               CAST(P."SShr" AS DECIMAL(19,2)) AS "归集·公摊材料", CAST(P."SCls" AS DECIMAL(19,2)) AS "归集·关单差异", CAST(P."Amt" AS DECIMAL(19,2)) AS "归集·合计",
-               CAST(IFNULL(A."Amt", 0) AS DECIMAL(19,2)) AS "已分配", CAST(P."Amt" - IFNULL(A."Amt", 0) AS DECIMAL(19,2)) AS "未分配",
+               CAST(ROUND(P."SJdt", 2) AS DECIMAL(19,2)) AS "归集·凭证", CAST(ROUND(P."SMrv", 2) AS DECIMAL(19,2)) AS "归集·库存重估", CAST(ROUND(P."SWw", 2) AS DECIMAL(19,2)) AS "归集·委外重估",
+               CAST(ROUND(P."SShr", 2) AS DECIMAL(19,2)) AS "归集·公摊材料", CAST(ROUND(P."SCls", 2) AS DECIMAL(19,2)) AS "归集·关单差异", CAST(ROUND(P."Amt", 2) AS DECIMAL(19,2)) AS "归集·合计",
+               CAST(ROUND(IFNULL(A."Amt", 0), 2) AS DECIMAL(19,2)) AS "已分配", CAST(ROUND(P."Amt" - IFNULL(A."Amt", 0), 2) AS DECIMAL(19,2)) AS "未分配",
                IFNULL(A."Cnt", 0) AS "分配订单数", CAST(A."W" AS DECIMAL(19,6)) AS "工时合计",
                CAST(IFNULL(A."Amt", 0) / NULLIF(A."W", 0) AS DECIMAL(19,6)) AS "每工时费用"
           FROM :poolT P
@@ -29431,12 +30199,12 @@ BEGIN
     IF :STYPE = '2' THEN
         SELECT O."FcCode" AS "账期", O."CardCode" AS "供应商", "MTC_CA_F_RPT_OTNAME"(O."OrderType") AS "订单单据", O."OrderNum" AS "订单号 Num", O."ItemCode" AS "产品",
                M."ItemCode" AS "材料", CASE WHEN M."ItemCode" = '#SUBFEE' THEN '委外加工费' ELSE I."ItemName" END AS "材料名称",
-               CAST(M."OpenIssMat" + M."OpenIssLab" + M."OpenIssMfg" + M."OpenIssSub" - M."OpenCarMat" - M."OpenCarLab" - M."OpenCarMfg" - M."OpenCarSub" AS DECIMAL(19,2)) AS "期初在产品",
-               CAST(M."IssQty" AS DECIMAL(19,6)) AS "本期发出·数量", CAST(M."IssMat" + M."IssLab" + M."IssMfg" + M."IssSub" AS DECIMAL(19,2)) AS "本期发出·金额",
+               CAST(ROUND(M."OpenIssMat" + M."OpenIssLab" + M."OpenIssMfg" + M."OpenIssSub" - M."OpenCarMat" - M."OpenCarLab" - M."OpenCarMfg" - M."OpenCarSub", 2) AS DECIMAL(19,2)) AS "期初在产品",
+               CAST(M."IssQty" AS DECIMAL(19,6)) AS "本期发出·数量", CAST(ROUND(M."IssMat" + M."IssLab" + M."IssMfg" + M."IssSub", 2) AS DECIMAL(19,2)) AS "本期发出·金额",
                CAST(M."Ratio" AS DECIMAL(19,6)) AS "结转比例",
-               CAST(M."CarMat" + M."CarLab" + M."CarMfg" + M."CarSub" AS DECIMAL(19,2)) AS "完工转出",
-               CAST(M."ClsMat" + M."ClsLab" + M."ClsMfg" + M."ClsSub" AS DECIMAL(19,2)) AS "关单差异",
-               CAST(M."WipMat" + M."WipLab" + M."WipMfg" + M."WipSub" AS DECIMAL(19,2)) AS "期末在产品"
+               CAST(ROUND(M."CarMat" + M."CarLab" + M."CarMfg" + M."CarSub", 2) AS DECIMAL(19,2)) AS "完工转出",
+               CAST(ROUND(M."ClsMat" + M."ClsLab" + M."ClsMfg" + M."ClsSub", 2) AS DECIMAL(19,2)) AS "关单差异",
+               CAST(ROUND(M."WipMat" + M."WipLab" + M."WipMfg" + M."WipSub", 2) AS DECIMAL(19,2)) AS "期末在产品"
           FROM :ord O
           JOIN "MTC_CA_R_ORDER_MAT" M ON M."RunId" = O."RunId" AND M."OrderType" = O."OrderType" AND M."OrderEntry" = O."OrderEntry"
           LEFT JOIN "OITM" I ON I."ItemCode" = M."ItemCode"
@@ -29446,10 +30214,10 @@ BEGIN
                    O."PlannedQty", O."RecvQty", O."CostAmt", O."CloseDifAmt",
                    SUM(CASE WHEN M."ItemCode" <> '#SUBFEE' THEN M."OpenIssMat" + M."OpenIssLab" + M."OpenIssMfg" + M."OpenIssSub" - M."OpenCarMat" - M."OpenCarLab" - M."OpenCarMfg" - M."OpenCarSub" ELSE 0 END) AS "BMat",
                    SUM(CASE WHEN M."ItemCode" = '#SUBFEE' THEN M."OpenIssSub" - M."OpenCarSub" ELSE 0 END) AS "BFee",
-                   SUM(CASE WHEN M."ItemCode" <> '#SUBFEE' THEN M."IssMat" + M."IssLab" + M."IssMfg" + M."IssSub" ELSE 0 END) AS "IMat",
-                   SUM(CASE WHEN M."ItemCode" = '#SUBFEE' THEN M."IssSub" ELSE 0 END) AS "IFee",
-                   SUM(CASE WHEN M."ItemCode" <> '#SUBFEE' THEN M."CarMat" + M."CarLab" + M."CarMfg" + M."CarSub" ELSE 0 END) AS "CMat",
-                   SUM(CASE WHEN M."ItemCode" = '#SUBFEE' THEN M."CarSub" ELSE 0 END) AS "CFee",
+                   SUM(CASE WHEN M."ItemCode" <> '#SUBFEE' THEN M."IssMat" + M."IssLab" + M."IssMfg" + CASE WHEN M."ItemCode" = '#WW03ADJ' THEN 0 ELSE M."IssSub" END ELSE 0 END) AS "IMat",
+                   SUM(CASE WHEN M."ItemCode" IN ('#SUBFEE', '#WW03ADJ') THEN M."IssSub" ELSE 0 END) AS "IFee",
+                   SUM(CASE WHEN M."ItemCode" <> '#SUBFEE' THEN M."CarMat" + M."CarLab" + M."CarMfg" + CASE WHEN M."ItemCode" = '#WW03ADJ' THEN 0 ELSE M."CarSub" END ELSE 0 END) AS "CMat",
+                   SUM(CASE WHEN M."ItemCode" IN ('#SUBFEE', '#WW03ADJ') THEN M."CarSub" ELSE 0 END) AS "CFee",
                    SUM(CASE WHEN M."ItemCode" <> '#SUBFEE' THEN M."WipMat" + M."WipLab" + M."WipMfg" + M."WipSub" ELSE 0 END) AS "WMat",
                    SUM(CASE WHEN M."ItemCode" = '#SUBFEE' THEN M."WipSub" ELSE 0 END) AS "WFee"
               FROM :ord O
@@ -29460,24 +30228,24 @@ BEGIN
             SELECT D."FcCode" AS "账期", D."CardCode" AS "供应商", C."CardName" AS "供应商名称", "MTC_CA_F_RPT_OTNAME"(D."OrderType") AS "订单单据", D."OrderNum" AS "订单号 Num",
                    D."OrderEntry" AS "订单 Entry", D."ItemCode" AS "产品", M."ItemName" AS "产品名称", D."StatusAtEnd" AS "期末状态", D."ClosedInFc" AS "按关单处理",
                    CAST(D."PlannedQty" AS DECIMAL(19,6)) AS "计划数", CAST(D."RecvQty" AS DECIMAL(19,6)) AS "本期完工",
-                   CAST(D."BMat" AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(D."BFee" AS DECIMAL(19,2)) AS "期初在产品·加工费",
-                   CAST(D."IMat" AS DECIMAL(19,2)) AS "本期·发出材料", CAST(D."IFee" AS DECIMAL(19,2)) AS "本期·加工费",
-                   CAST(D."CMat" AS DECIMAL(19,2)) AS "完工转出·材料", CAST(D."CFee" AS DECIMAL(19,2)) AS "完工转出·加工费",
-                   CAST(D."CostAmt" AS DECIMAL(19,2)) AS "完工转出·合计", CAST(D."CostAmt" / NULLIF(D."RecvQty", 0) AS DECIMAL(19,6)) AS "完工转出·单位成本",
-                   CAST(D."CloseDifAmt" AS DECIMAL(19,2)) AS "关单差异",
-                   CAST(D."WMat" AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(D."WFee" AS DECIMAL(19,2)) AS "期末在产品·加工费"
+                   CAST(ROUND(D."BMat", 2) AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(ROUND(D."BFee", 2) AS DECIMAL(19,2)) AS "期初在产品·加工费",
+                   CAST(ROUND(D."IMat", 2) AS DECIMAL(19,2)) AS "本期·发出材料", CAST(ROUND(D."IFee", 2) AS DECIMAL(19,2)) AS "本期·加工费",
+                   CAST(ROUND(D."CMat", 2) AS DECIMAL(19,2)) AS "完工转出·材料", CAST(ROUND(D."CFee", 2) AS DECIMAL(19,2)) AS "完工转出·加工费",
+                   CAST(ROUND(D."CostAmt", 2) AS DECIMAL(19,2)) AS "完工转出·合计", CAST(D."CostAmt" / NULLIF(D."RecvQty", 0) AS DECIMAL(19,6)) AS "完工转出·单位成本",
+                   CAST(ROUND(D."CloseDifAmt", 2) AS DECIMAL(19,2)) AS "关单差异",
+                   CAST(ROUND(D."WMat", 2) AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(ROUND(D."WFee", 2) AS DECIMAL(19,2)) AS "期末在产品·加工费"
               FROM :d D LEFT JOIN "OCRD" C ON C."CardCode" = D."CardCode" LEFT JOIN "OITM" M ON M."ItemCode" = D."ItemCode"
              ORDER BY D."FcCode", D."CardCode", D."OrderNum";
         ELSE
             SELECT D."CardCode" AS "供应商", MAX(C."CardName") AS "供应商名称", COUNT(DISTINCT D."OrderType" || D."OrderEntry") AS "订单数",
                    CAST(SUM(D."RecvQty") AS DECIMAL(19,6)) AS "本期完工数量",
-                   CAST(SUM(CASE WHEN D."FcCode" = :fA THEN D."BMat" ELSE 0 END) AS DECIMAL(19,2)) AS "期初在产品·材料",
-                   CAST(SUM(CASE WHEN D."FcCode" = :fA THEN D."BFee" ELSE 0 END) AS DECIMAL(19,2)) AS "期初在产品·加工费",
-                   CAST(SUM(D."IMat") AS DECIMAL(19,2)) AS "本期·发出材料", CAST(SUM(D."IFee") AS DECIMAL(19,2)) AS "本期·加工费",
-                   CAST(SUM(D."CMat") AS DECIMAL(19,2)) AS "完工转出·材料", CAST(SUM(D."CFee") AS DECIMAL(19,2)) AS "完工转出·加工费",
-                   CAST(SUM(D."CostAmt") AS DECIMAL(19,2)) AS "完工转出·合计", CAST(SUM(D."CloseDifAmt") AS DECIMAL(19,2)) AS "关单差异",
-                   CAST(SUM(CASE WHEN D."FcCode" = :fB THEN D."WMat" ELSE 0 END) AS DECIMAL(19,2)) AS "期末在产品·材料",
-                   CAST(SUM(CASE WHEN D."FcCode" = :fB THEN D."WFee" ELSE 0 END) AS DECIMAL(19,2)) AS "期末在产品·加工费"
+                   CAST(ROUND(SUM(CASE WHEN D."FcCode" = :fA THEN D."BMat" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "期初在产品·材料",
+                   CAST(ROUND(SUM(CASE WHEN D."FcCode" = :fA THEN D."BFee" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "期初在产品·加工费",
+                   CAST(ROUND(SUM(D."IMat"), 2) AS DECIMAL(19,2)) AS "本期·发出材料", CAST(ROUND(SUM(D."IFee"), 2) AS DECIMAL(19,2)) AS "本期·加工费",
+                   CAST(ROUND(SUM(D."CMat"), 2) AS DECIMAL(19,2)) AS "完工转出·材料", CAST(ROUND(SUM(D."CFee"), 2) AS DECIMAL(19,2)) AS "完工转出·加工费",
+                   CAST(ROUND(SUM(D."CostAmt"), 2) AS DECIMAL(19,2)) AS "完工转出·合计", CAST(ROUND(SUM(D."CloseDifAmt"), 2) AS DECIMAL(19,2)) AS "关单差异",
+                   CAST(ROUND(SUM(CASE WHEN D."FcCode" = :fB THEN D."WMat" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "期末在产品·材料",
+                   CAST(ROUND(SUM(CASE WHEN D."FcCode" = :fB THEN D."WFee" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "期末在产品·加工费"
               FROM :d D LEFT JOIN "OCRD" C ON C."CardCode" = D."CardCode"
              GROUP BY D."CardCode" ORDER BY D."CardCode";
         END IF;
@@ -29565,12 +30333,12 @@ BEGIN
          GROUP BY "K";
     SELECT "K" AS "代码", "N" AS "名称", "MTC_CA_F_RPT_DTNAME"("ObjType") AS "单据类型", "DocNum" AS "单号 Num", "LineNum" AS "行号", "DocDate" AS "单据日期",
            "CardCode" AS "客户", "CustType" AS "客户类型", "ItemCode" AS "物料",
-           CAST("Beg" AS DECIMAL(19,2)) AS "期初发出商品", CAST("Iss" AS DECIMAL(19,2)) AS "本期·发货", CAST("Ret0" AS DECIMAL(19,2)) AS "本期·独立退货",
-           CAST("Inv" AS DECIMAL(19,2)) AS "本期消耗·开票", CAST("Rin" AS DECIMAL(19,2)) AS "本期消耗·贷项", CAST("Ret" AS DECIMAL(19,2)) AS "本期消耗·基于交货退货",
-           CAST("Adj" AS DECIMAL(19,2)) AS "本期消耗·尾差",
-           CAST("Inv" + "Rin" + "Adj" - "Smp" AS DECIMAL(19,2)) AS "销售成本（DN03）", CAST("Smp" AS DECIMAL(19,2)) AS "样品转出",
-           CAST("EndA" AS DECIMAL(19,2)) AS "期末发出商品",
-           CAST("Beg" + "Iss" - "Ret0" - "Inv" - "Rin" - "Ret" - "Adj" - "EndA" AS DECIMAL(19,2)) AS "勾稽差额"
+           CAST(ROUND("Beg", 2) AS DECIMAL(19,2)) AS "期初发出商品", CAST(ROUND("Iss", 2) AS DECIMAL(19,2)) AS "本期·发货", CAST(ROUND("Ret0", 2) AS DECIMAL(19,2)) AS "本期·独立退货",
+           CAST(ROUND("Inv", 2) AS DECIMAL(19,2)) AS "本期消耗·开票", CAST(ROUND("Rin", 2) AS DECIMAL(19,2)) AS "本期消耗·贷项", CAST(ROUND("Ret", 2) AS DECIMAL(19,2)) AS "本期消耗·基于交货退货",
+           CAST(ROUND("Adj", 2) AS DECIMAL(19,2)) AS "本期消耗·尾差",
+           CAST(ROUND("Inv" + "Rin" + "Adj" - "Smp", 2) AS DECIMAL(19,2)) AS "销售成本（DN03）", CAST(ROUND("Smp", 2) AS DECIMAL(19,2)) AS "样品转出",
+           CAST(ROUND("EndA", 2) AS DECIMAL(19,2)) AS "期末发出商品",
+           CAST(ROUND("Beg" + "Iss" - "Ret0" - "Inv" - "Rin" - "Ret" - "Adj" - "EndA", 2) AS DECIMAL(19,2)) AS "勾稽差额"
       FROM :o ORDER BY "K";
 END
 
@@ -29599,9 +30367,9 @@ BEGIN
            R."BegBiz" AS "期初·业务", R."BegFin" AS "期初·财务", R."BegDiff" AS "期初·差额",
            R."CurBiz" AS "本期·业务", R."CurFin" AS "本期·财务", R."CurDiff" AS "本期·差额",
            R."BizAmt" AS "期末·业务", R."EndFin" AS "期末·财务", R."Diff" AS "期末·差额",
-           R."OtherAmt" AS "手工调整·金额", CAST(R."Diff" + R."OtherAmt" AS DECIMAL(19,2)) AS "手工调整·总账差额（含手工）",
+           R."OtherAmt" AS "手工调整·金额", CAST(ROUND(R."Diff" + R."OtherAmt", 2) AS DECIMAL(19,2)) AS "手工调整·总账差额（含手工）",
            CASE WHEN ABS(R."Diff" - R."BegDiff") <= 0.01 THEN 'Y' ELSE 'N' END AS "手工调整·扣除后 = 期初差额",
-           CAST(R."DraftAmt" - R."DupAmt" AS DECIMAL(19,2)) AS "未过账底稿·金额", R."PendCodes" AS "未过账底稿·凭证代码"
+           CAST(ROUND(R."DraftAmt" - R."DupAmt", 2) AS DECIMAL(19,2)) AS "未过账底稿·金额", R."PendCodes" AS "未过账底稿·凭证代码"
       FROM :r R LEFT JOIN "OACT" A ON A."AcctCode" = R."AcctCode"
      WHERE (:nAcct = 0 OR EXISTS (SELECT 1 FROM :lAcct X WHERE R."AcctCode" LIKE X."P"))
        AND (IFNULL(:OnlyDiff, 'N') <> 'Y' OR ABS(R."CurDiff") > 0.01 OR ABS(R."Diff") > 0.01)
@@ -29656,8 +30424,8 @@ BEGIN
                                 WHEN 'ITEM' THEN '物料尾差' ELSE S."SrcType" END AS "来源类型",
                S."SrcKey" AS "来源键",
                -- 借贷方向取 Side（规则固定，可为红字，用户 2026-11-11）；历史回填没有 Side，按正负
-               CAST(CASE WHEN IFNULL(S."Side", CASE WHEN S."Amount" > 0 THEN 'D' ELSE 'C' END) = 'D' THEN S."Amount" ELSE 0 END AS DECIMAL(19,2)) AS "借方",
-               CAST(CASE WHEN IFNULL(S."Side", CASE WHEN S."Amount" > 0 THEN 'D' ELSE 'C' END) = 'C' THEN -S."Amount" ELSE 0 END AS DECIMAL(19,2)) AS "贷方",
+               CAST(ROUND(CASE WHEN IFNULL(S."Side", CASE WHEN S."Amount" > 0 THEN 'D' ELSE 'C' END) = 'D' THEN S."Amount" ELSE 0 END, 2) AS DECIMAL(19,2)) AS "借方",
+               CAST(ROUND(CASE WHEN IFNULL(S."Side", CASE WHEN S."Amount" > 0 THEN 'D' ELSE 'C' END) = 'C' THEN -S."Amount" ELSE 0 END, 2) AS DECIMAL(19,2)) AS "贷方",
                COALESCE(D."DocDate", CAST(NULL AS DATE)) AS "单据日期",
                "MTC_CA_F_RPT_DTNAME"(COALESCE(D."ObjType", O."OrderType")) AS "单据类型", COALESCE(D."DocNum", O."OrderNum") AS "单号 Num", D."LineNum" AS "行号",
                COALESCE(L."ItemCode", O."ItemCode") AS "物料", L."TransCode" AS "交易类型", CAST(L."Qty" AS DECIMAL(19,6)) AS "数量",
@@ -29691,7 +30459,7 @@ BEGIN
          ORDER BY J."TransCode", J."LineNo";
     ELSE
         SELECT :fc AS "FcCode", :rid AS "运行号", J."TransCode" AS "TransCode", MAX(IFNULL(T."TrnsCodDsc", J."TransName")) AS "凭证名称", COUNT(*) AS "分录行数",
-               SUM(J."Debit") AS "借方", SUM(J."Credit") AS "贷方", CAST(SUM(J."Debit") - SUM(J."Credit") AS DECIMAL(19,2)) AS "借贷差",
+               SUM(J."Debit") AS "借方", SUM(J."Credit") AS "贷方", CAST(ROUND(SUM(J."Debit") - SUM(J."Credit"), 2) AS DECIMAL(19,2)) AS "借贷差",
                MAX(V."BatchNum") AS "凭单批号", IFNULL(MAX(V."B1State"), '未生成凭单') AS "B1 状态",
                MAX(X."TransId") AS "交易号 TransId", MAX(X."Number") AS "凭证编号 Number", MAX(X."U_CWNum") AS "财务凭证号 U_CWNum",
                MAX(V."CreateUser") AS "生成人", MAX(V."CreateTime") AS "生成时间"
@@ -29784,8 +30552,8 @@ BEGIN
                       WHEN 'POOL' THEN '费用池' ELSE '校验' END AS "类别",
            X."C" AS "类别代码", X."K" AS "对象", COALESCE(M."ItemName", PL."PoolName") AS "名称", X."Msg" AS "说明",
            CAST(X."V1" AS DECIMAL(19,6)) AS "本期值", CAST(X."V0" AS DECIMAL(19,6)) AS "上期值",
-           CAST(CASE WHEN X."C" = 'PRICE' THEN (X."V1" - X."V0") * 100 / NULLIF(X."V0", 0) END AS DECIMAL(19,2)) AS "变动 %",
-           CAST(X."Amt" AS DECIMAL(19,2)) AS "影响金额"
+           CAST(ROUND(CASE WHEN X."C" = 'PRICE' THEN (X."V1" - X."V0") * 100 / NULLIF(X."V0", 0) END, 2) AS DECIMAL(19,2)) AS "变动 %",
+           CAST(ROUND(X."Amt", 2) AS DECIMAL(19,2)) AS "影响金额"
       FROM :x X
       LEFT JOIN "OITM" M ON X."C" IN ('FLAG', 'STOCK', 'PRICE') AND M."ItemCode" = X."K"
       LEFT JOIN "MTC_CA_C_POOL" PL ON X."C" = 'POOL' AND PL."PoolCode" = SUBSTR_BEFORE(X."K", ' ')
@@ -29850,10 +30618,10 @@ BEGIN
                  AND (:nGrp = 0 OR EXISTS (SELECT 1 FROM :lGrp X WHERE TO_NVARCHAR(I."ItmsGrpCod") = X."V"))
                GROUP BY IFNULL(A."CardCode", '');
         SELECT O."CardCode" AS "供应商", C."CardName" AS "供应商名称",
-               CAST(O."Beg" AS DECIMAL(19,2)) AS "期初未清", CAST(O."Rcv" AS DECIMAL(19,2)) AS "本期·收货暂估", CAST(O."Ret0" AS DECIMAL(19,2)) AS "本期·独立退货",
-               CAST(O."Ret" AS DECIMAL(19,2)) AS "本期·基于收货退货", CAST(O."Inv" AS DECIMAL(19,2)) AS "本期·开票冲回", CAST(O."Cnl" AS DECIMAL(19,2)) AS "本期·取消单",
-               CAST(O."EndA" AS DECIMAL(19,2)) AS "期末未清", CAST(IFNULL(A."Amt", 0) AS DECIMAL(19,2)) AS "期末未清（逐行）",
-               CAST(O."EndA" - IFNULL(A."Amt", 0) AS DECIMAL(19,2)) AS "勾稽差额"
+               CAST(ROUND(O."Beg", 2) AS DECIMAL(19,2)) AS "期初未清", CAST(ROUND(O."Rcv", 2) AS DECIMAL(19,2)) AS "本期·收货暂估", CAST(ROUND(O."Ret0", 2) AS DECIMAL(19,2)) AS "本期·独立退货",
+               CAST(ROUND(O."Ret", 2) AS DECIMAL(19,2)) AS "本期·基于收货退货", CAST(ROUND(O."Inv", 2) AS DECIMAL(19,2)) AS "本期·开票冲回", CAST(ROUND(O."Cnl", 2) AS DECIMAL(19,2)) AS "本期·取消单",
+               CAST(ROUND(O."EndA", 2) AS DECIMAL(19,2)) AS "期末未清", CAST(ROUND(IFNULL(A."Amt", 0), 2) AS DECIMAL(19,2)) AS "期末未清（逐行）",
+               CAST(ROUND(O."EndA" - IFNULL(A."Amt", 0), 2) AS DECIMAL(19,2)) AS "勾稽差额"
           FROM :o3 O LEFT JOIN :acc3 A ON A."CardCode" = O."CardCode" LEFT JOIN "OCRD" C ON C."CardCode" = O."CardCode"
          WHERE O."Beg" <> 0 OR O."EndA" <> 0 OR O."Rcv" <> 0 OR O."Ret0" <> 0 OR O."Ret" <> 0 OR O."Inv" <> 0 OR O."Cnl" <> 0 OR IFNULL(A."Amt", 0) <> 0
          ORDER BY O."CardCode";
@@ -29865,10 +30633,10 @@ BEGIN
                FROM "MTC_CA_F_RECON"(:rid) WHERE "Area" = 'AP' GROUP BY IFNULL("KeyCode", '');
         k4 = SELECT "CardCode" FROM :acc4 UNION SELECT "CardCode" FROM :rc4;
         SELECT K."CardCode" AS "供应商", C."CardName" AS "供应商名称",
-               CAST(IFNULL(A."Amt", 0) AS DECIMAL(19,2)) AS "报表未清合计", CAST(IFNULL(R."Biz", 0) AS DECIMAL(19,2)) AS "对账·业务端",
-               CAST(IFNULL(R."Fin", 0) AS DECIMAL(19,2)) AS "对账·总账 220202", CAST(IFNULL(R."Diff", 0) AS DECIMAL(19,2)) AS "对账·期末差额",
-               CAST(IFNULL(R."CurDiff", 0) AS DECIMAL(19,2)) AS "对账·本期差额",
-               CAST(IFNULL(A."Amt", 0) - IFNULL(R."Biz", 0) AS DECIMAL(19,2)) AS "报表 − 业务端"
+               CAST(ROUND(IFNULL(A."Amt", 0), 2) AS DECIMAL(19,2)) AS "报表未清合计", CAST(ROUND(IFNULL(R."Biz", 0), 2) AS DECIMAL(19,2)) AS "对账·业务端",
+               CAST(ROUND(IFNULL(R."Fin", 0), 2) AS DECIMAL(19,2)) AS "对账·总账 220202", CAST(ROUND(IFNULL(R."Diff", 0), 2) AS DECIMAL(19,2)) AS "对账·期末差额",
+               CAST(ROUND(IFNULL(R."CurDiff", 0), 2) AS DECIMAL(19,2)) AS "对账·本期差额",
+               CAST(ROUND(IFNULL(A."Amt", 0) - IFNULL(R."Biz", 0), 2) AS DECIMAL(19,2)) AS "报表 − 业务端"
           FROM :k4 K LEFT JOIN :acc4 A ON A."CardCode" = K."CardCode" LEFT JOIN :rc4 R ON R."CardCode" = K."CardCode"
           LEFT JOIN "OCRD" C ON C."CardCode" = K."CardCode"
          WHERE (:nVen = 0 OR EXISTS (SELECT 1 FROM :lVen X WHERE K."CardCode" LIKE X."P"))
@@ -29899,24 +30667,24 @@ BEGIN
                CASE L."AccrType" WHEN 'SUBFEE' THEN '委外加工费' ELSE '材料' END AS "暂估类型", L."ItemCode" AS "物料", L."Dscription" AS "物料描述",
                CAST(L."DocQty" AS DECIMAL(19,6)) AS "收货数量", CAST(L."InvQty" AS DECIMAL(19,6)) AS "已开票数量", CAST(L."RetQty" AS DECIMAL(19,6)) AS "已退货数量",
                CAST(L."OpenQty" AS DECIMAL(19,6)) AS "未清数量", CAST(L."UnitPrice" AS DECIMAL(19,6)) AS "暂估单价", L."PriceSrc" AS "暂估单价来源",
-               CAST(L."OpenAmt" AS DECIMAL(19,2)) AS "未清金额"
+               CAST(ROUND(L."OpenAmt", 2) AS DECIMAL(19,2)) AS "未清金额"
           FROM :lnx L LEFT JOIN "OCRD" C ON C."CardCode" = L."CardCode"
          ORDER BY L."CardCode", L."DocDate", L."DocEntry", L."LineNum";
     ELSEIF :STYPE = '1' THEN
         SELECT L."CardCode" AS "供应商", MAX(C."CardName") AS "供应商名称", L."ItemCode" AS "物料", MAX(L."Dscription") AS "物料描述",
-               COUNT(*) AS "行数", CAST(SUM(L."OpenQty") AS DECIMAL(19,6)) AS "未清数量", CAST(SUM(L."OpenAmt") AS DECIMAL(19,2)) AS "未清金额",
+               COUNT(*) AS "行数", CAST(SUM(L."OpenQty") AS DECIMAL(19,6)) AS "未清数量", CAST(ROUND(SUM(L."OpenAmt"), 2) AS DECIMAL(19,2)) AS "未清金额",
                MIN(L."DocDate") AS "最早收货日期", MAX(L."Age") AS "最长账龄天数"
           FROM :lnx L LEFT JOIN "OCRD" C ON C."CardCode" = L."CardCode"
          GROUP BY L."CardCode", L."ItemCode" ORDER BY L."CardCode", L."ItemCode";
     ELSE
         SELECT L."CardCode" AS "供应商", MAX(C."CardName") AS "供应商名称", COUNT(*) AS "行数",
-               CAST(SUM(L."OpenAmt") AS DECIMAL(19,2)) AS "未清金额",
-               CAST(SUM(CASE WHEN L."Age" <= 30 THEN L."OpenAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄·30 天内",
-               CAST(SUM(CASE WHEN L."Age" BETWEEN 31 AND 60 THEN L."OpenAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄·31–60 天",
-               CAST(SUM(CASE WHEN L."Age" BETWEEN 61 AND 90 THEN L."OpenAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄·61–90 天",
-               CAST(SUM(CASE WHEN L."Age" BETWEEN 91 AND 180 THEN L."OpenAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄·91–180 天",
-               CAST(SUM(CASE WHEN L."Age" > 180 THEN L."OpenAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄·180 天以上",
-               CAST(SUM(CASE WHEN L."AccrType" = 'SUBFEE' THEN L."OpenAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "其中委外加工费",
+               CAST(ROUND(SUM(L."OpenAmt"), 2) AS DECIMAL(19,2)) AS "未清金额",
+               CAST(ROUND(SUM(CASE WHEN L."Age" <= 30 THEN L."OpenAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄·30 天内",
+               CAST(ROUND(SUM(CASE WHEN L."Age" BETWEEN 31 AND 60 THEN L."OpenAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄·31–60 天",
+               CAST(ROUND(SUM(CASE WHEN L."Age" BETWEEN 61 AND 90 THEN L."OpenAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄·61–90 天",
+               CAST(ROUND(SUM(CASE WHEN L."Age" BETWEEN 91 AND 180 THEN L."OpenAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄·91–180 天",
+               CAST(ROUND(SUM(CASE WHEN L."Age" > 180 THEN L."OpenAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄·180 天以上",
+               CAST(ROUND(SUM(CASE WHEN L."AccrType" = 'SUBFEE' THEN L."OpenAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "其中委外加工费",
                MIN(L."DocDate") AS "最早收货日期"
           FROM :lnx L LEFT JOIN "OCRD" C ON C."CardCode" = L."CardCode"
          GROUP BY L."CardCode" ORDER BY L."CardCode";
@@ -30001,11 +30769,11 @@ BEGIN
                    CASE WHEN M."IsSample" = 'Y' AND M."K" <> 'RET' THEN M."Amount" ELSE 0 END, 0
               FROM "MTC_CA_R_GOODS_MOVE" M WHERE M."RunId" = :rid;
         SELECT H."CardCode" AS "客户", MAX(C."CardName") AS "客户名称",
-               CAST(SUM(F."Beg") AS DECIMAL(19,2)) AS "期初未开票成本", CAST(SUM(F."Iss") AS DECIMAL(19,2)) AS "本期·发货", CAST(SUM(F."Ret0") AS DECIMAL(19,2)) AS "本期·独立退货",
-               CAST(SUM(F."Inv") AS DECIMAL(19,2)) AS "本期·开票", CAST(SUM(F."Rin") AS DECIMAL(19,2)) AS "本期·贷项", CAST(SUM(F."Ret") AS DECIMAL(19,2)) AS "本期·基于交货退货",
-               CAST(SUM(F."Adj") AS DECIMAL(19,2)) AS "本期·尾差", CAST(SUM(F."Smp") AS DECIMAL(19,2)) AS "其中样品转出",
-               CAST(SUM(F."EndA") AS DECIMAL(19,2)) AS "期末未开票成本",
-               CAST(SUM(F."Beg" + F."Iss" - F."Ret0" - F."Inv" - F."Rin" - F."Ret" - F."Adj" - F."EndA") AS DECIMAL(19,2)) AS "勾稽差额"
+               CAST(ROUND(SUM(F."Beg"), 2) AS DECIMAL(19,2)) AS "期初未开票成本", CAST(ROUND(SUM(F."Iss"), 2) AS DECIMAL(19,2)) AS "本期·发货", CAST(ROUND(SUM(F."Ret0"), 2) AS DECIMAL(19,2)) AS "本期·独立退货",
+               CAST(ROUND(SUM(F."Inv"), 2) AS DECIMAL(19,2)) AS "本期·开票", CAST(ROUND(SUM(F."Rin"), 2) AS DECIMAL(19,2)) AS "本期·贷项", CAST(ROUND(SUM(F."Ret"), 2) AS DECIMAL(19,2)) AS "本期·基于交货退货",
+               CAST(ROUND(SUM(F."Adj"), 2) AS DECIMAL(19,2)) AS "本期·尾差", CAST(ROUND(SUM(F."Smp"), 2) AS DECIMAL(19,2)) AS "其中样品转出",
+               CAST(ROUND(SUM(F."EndA"), 2) AS DECIMAL(19,2)) AS "期末未开票成本",
+               CAST(ROUND(SUM(F."Beg" + F."Iss" - F."Ret0" - F."Inv" - F."Rin" - F."Ret" - F."Adj" - F."EndA"), 2) AS DECIMAL(19,2)) AS "勾稽差额"
           FROM :f F
           JOIN :hd2 H ON H."ObjType" = F."ObjType" AND H."DocEntry" = F."DocEntry" AND H."LineNum" = F."LineNum"
           LEFT JOIN "OCRD" C ON C."CardCode" = H."CardCode"
@@ -30036,9 +30804,9 @@ BEGIN
               FROM :lnx GROUP BY IFNULL("CustType", '');
         k = SELECT "CustType" FROM :g UNION SELECT "CustType" FROM :jd;
         SELECT K."CustType" AS "客户类型", MAX(J."TransCode") AS "计提凭证代码", MAX(G."Cnt") AS "未清行数",
-               CAST(IFNULL(MAX(G."Amt"), 0) AS DECIMAL(19,2)) AS "未开票成本", CAST(IFNULL(MAX(G."Smp"), 0) AS DECIMAL(19,2)) AS "其中样品",
-               CAST(IFNULL(MAX(J."Amt"), 0) AS DECIMAL(19,2)) AS "本期计提（贷 140601）",
-               CAST(IFNULL(MAX(G."Amt"), 0) - IFNULL(MAX(J."Amt"), 0) AS DECIMAL(19,2)) AS "差额"
+               CAST(ROUND(IFNULL(MAX(G."Amt"), 0), 2) AS DECIMAL(19,2)) AS "未开票成本", CAST(ROUND(IFNULL(MAX(G."Smp"), 0), 2) AS DECIMAL(19,2)) AS "其中样品",
+               CAST(ROUND(IFNULL(MAX(J."Amt"), 0), 2) AS DECIMAL(19,2)) AS "本期计提（贷 140601）",
+               CAST(ROUND(IFNULL(MAX(G."Amt"), 0) - IFNULL(MAX(J."Amt"), 0), 2) AS DECIMAL(19,2)) AS "差额"
           FROM :k K LEFT JOIN :g G ON G."CustType" = K."CustType" LEFT JOIN :jd J ON J."CustType" = K."CustType"
          GROUP BY K."CustType" ORDER BY K."CustType";
     ELSEIF :STYPE = '2' THEN
@@ -30047,24 +30815,24 @@ BEGIN
                L."DocDate" AS "交货日期", L."Age" AS "账龄天数", L."ItemCode" AS "物料", L."Dscription" AS "物料描述",
                CAST(L."DocQty" AS DECIMAL(19,6)) AS "交货数量", CAST(L."InvQty" AS DECIMAL(19,6)) AS "已开票数量", CAST(L."RetQty" AS DECIMAL(19,6)) AS "已退货数量",
                CAST(L."OpenQty" AS DECIMAL(19,6)) AS "未清数量", CAST(L."UnitCost" AS DECIMAL(19,6)) AS "单位成本", L."CostSrc" AS "单位成本来源",
-               CAST(L."CostAmt" AS DECIMAL(19,2)) AS "未清成本", CAST(L."SalAmt" AS DECIMAL(19,2)) AS "未开票销售金额"
+               CAST(ROUND(L."CostAmt", 2) AS DECIMAL(19,2)) AS "未清成本", CAST(ROUND(L."SalAmt", 2) AS DECIMAL(19,2)) AS "未开票销售金额"
           FROM :lnx L LEFT JOIN "OCRD" C ON C."CardCode" = L."CardCode"
          ORDER BY L."CardCode", L."DocDate", L."DocEntry", L."LineNum";
     ELSEIF :STYPE = '1' THEN
         SELECT L."CardCode" AS "客户", MAX(C."CardName") AS "客户名称", L."ItemCode" AS "物料", MAX(L."Dscription") AS "物料描述", COUNT(*) AS "行数",
-               CAST(SUM(L."OpenQty") AS DECIMAL(19,6)) AS "未清数量", CAST(SUM(L."CostAmt") AS DECIMAL(19,2)) AS "未清成本",
-               CAST(SUM(L."SalAmt") AS DECIMAL(19,2)) AS "未开票销售金额", MIN(L."DocDate") AS "最早交货日期", MAX(L."Age") AS "最长账龄天数"
+               CAST(SUM(L."OpenQty") AS DECIMAL(19,6)) AS "未清数量", CAST(ROUND(SUM(L."CostAmt"), 2) AS DECIMAL(19,2)) AS "未清成本",
+               CAST(ROUND(SUM(L."SalAmt"), 2) AS DECIMAL(19,2)) AS "未开票销售金额", MIN(L."DocDate") AS "最早交货日期", MAX(L."Age") AS "最长账龄天数"
           FROM :lnx L LEFT JOIN "OCRD" C ON C."CardCode" = L."CardCode"
          GROUP BY L."CardCode", L."ItemCode" ORDER BY L."CardCode", L."ItemCode";
     ELSE
         SELECT L."CardCode" AS "客户", MAX(C."CardName") AS "客户名称", MAX(L."CustType") AS "客户类型", COUNT(*) AS "行数",
-               CAST(SUM(L."CostAmt") AS DECIMAL(19,2)) AS "未清成本", CAST(SUM(L."SalAmt") AS DECIMAL(19,2)) AS "未开票销售金额",
-               CAST(SUM(CASE WHEN L."Age" <= 30 THEN L."CostAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄（成本）·30 天内",
-               CAST(SUM(CASE WHEN L."Age" BETWEEN 31 AND 60 THEN L."CostAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄（成本）·31–60 天",
-               CAST(SUM(CASE WHEN L."Age" BETWEEN 61 AND 90 THEN L."CostAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄（成本）·61–90 天",
-               CAST(SUM(CASE WHEN L."Age" BETWEEN 91 AND 180 THEN L."CostAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄（成本）·91–180 天",
-               CAST(SUM(CASE WHEN L."Age" > 180 THEN L."CostAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "账龄（成本）·180 天以上",
-               CAST(SUM(CASE WHEN L."IsSample" = 'Y' THEN L."CostAmt" ELSE 0 END) AS DECIMAL(19,2)) AS "其中样品",
+               CAST(ROUND(SUM(L."CostAmt"), 2) AS DECIMAL(19,2)) AS "未清成本", CAST(ROUND(SUM(L."SalAmt"), 2) AS DECIMAL(19,2)) AS "未开票销售金额",
+               CAST(ROUND(SUM(CASE WHEN L."Age" <= 30 THEN L."CostAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（成本）·30 天内",
+               CAST(ROUND(SUM(CASE WHEN L."Age" BETWEEN 31 AND 60 THEN L."CostAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（成本）·31–60 天",
+               CAST(ROUND(SUM(CASE WHEN L."Age" BETWEEN 61 AND 90 THEN L."CostAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（成本）·61–90 天",
+               CAST(ROUND(SUM(CASE WHEN L."Age" BETWEEN 91 AND 180 THEN L."CostAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（成本）·91–180 天",
+               CAST(ROUND(SUM(CASE WHEN L."Age" > 180 THEN L."CostAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（成本）·180 天以上",
+               CAST(ROUND(SUM(CASE WHEN L."IsSample" = 'Y' THEN L."CostAmt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "其中样品",
                MIN(L."DocDate") AS "最早交货日期"
           FROM :lnx L LEFT JOIN "OCRD" C ON C."CardCode" = L."CardCode"
          GROUP BY L."CardCode" ORDER BY L."CardCode";
@@ -30073,6 +30841,117 @@ END
 
 @@
 -- @stmt 成本报表 21_reports.sql #24
+-- @needs @MTC_SALORDTYPE,@MTC_OMRV,@MTC_COST_IOTYPE,OINV.U_SalOrdType,ORIN.U_SalOrdType,ODLN.U_SalOrdType,ORDN.U_SalOrdType,PDN1.U_InitPrice,PDN1.U_IsPrice
+-- ---------------------------------------------------------------------
+-- R25 应收暂估明细表（已交货未开票，含退货；用户 2026-12-01，替代 reports/MTC_RPT_FI4103 的明细和凭证预览）：
+--     截至期末未开票的交货行（扣已开票、扣基于交货的退货）和不基于交货的退货（为负），含非库存物料行。
+-- 参数：Fc 账期, Cust 客户, CustType 客户类型（U_CustType）, SalType 销售订单类型（@MTC_SALORDTYPE.Name）, Item 物料,
+--       DocNum 交货单号 Num, Sample 样品（空 全部 / Y 只看样品 / N 排除样品）, AgeDays 账龄 ≥ 天数,
+--       STYPE 0 按客户（含账龄分段）/ 1 单据行 / 2 与 AR01 / AR02 凭证核对
+-- 口径：MTC_CA_R_AR_ACCR（P72）、R_JDT（AR01 国内 / AR02 国外）。只按单据日期截止：期末之后才开票、关闭的交货照样列出（FI4103 看 LineStatus 和当前未清数量）。
+--       金额同 FI4103：未税 = 未清数量 × 行单价，含税 = 未清数量 × 含税单价（原币），本币 = 原币 × 交货单汇率；税额 = 含税 − 未税。账龄 = 期末日 − 交货日期。
+--       样品、没有客户类型的行列出但不计提（凭证代码为空）。
+-- 勾稽：凭证代码非空的行合计 = AR01 + AR02 凭证（STYPE 2，V19）。
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE PROCEDURE "MTC_CA_RPT_25_ARACCR" (
+    IN Fc NVARCHAR(10), IN Cust NVARCHAR(5000), IN CustType NVARCHAR(200), IN SalType NVARCHAR(500), IN Item NVARCHAR(5000),
+    IN DocNum NVARCHAR(5000), IN Sample NVARCHAR(1), IN AgeDays NVARCHAR(10), IN STYPE NVARCHAR(1))
+LANGUAGE SQLSCRIPT READS SQL DATA AS
+BEGIN
+    DECLARE rid BIGINT; DECLARE fc NVARCHAR(10); DECLARE d1 DATE; DECLARE n INT;
+    DECLARE nCust INT; DECLARE nCt INT; DECLARE nSt INT; DECLARE nItem INT; DECLARE nDoc INT;
+    DECLARE arDom NVARCHAR(15); DECLARE arExp NVARCHAR(15); DECLARE arVat NVARCHAR(15);
+    DECLARE age INT := TO_INTEGER(IFNULL(NULLIF(TRIM(:AgeDays), ''), '0'));
+    IF "MTC_CA_F_RPT_HISTONLY"(:Fc, :Fc) = 'Y' THEN
+        SELECT '历史期（旧框架回填）没有应收暂估的结果，请用旧报表 MTC_RPT_FI4103 查看' AS "说明" FROM DUMMY;
+        RETURN;
+    END IF;
+    SELECT MAX("RunId"), MAX("FcCode"), MAX("D1") INTO rid, fc, d1 FROM "MTC_CA_F_RPT_RUN"(:Fc, :Fc);
+    IF :rid IS NULL THEN
+        SELECT '这个账期没有成功的正式计算（看 R00）' AS "说明" FROM DUMMY;
+        RETURN;
+    END IF;
+    SELECT COUNT(*) INTO n FROM "MTC_CA_R_AR_ACCR" WHERE "RunId" = :rid;
+    IF :n = 0 THEN
+        SELECT '运行 ' || TO_NVARCHAR(:rid) || ' 没有应收暂估明细：没有未开票交货，或这次计算早于应收暂估上线（2026-12-01），重新计算后才有' AS "说明" FROM DUMMY;
+        RETURN;
+    END IF;
+    lCust = SELECT "V", "P" FROM "MTC_CA_F_RPT_LIST"(:Cust);     SELECT COUNT(*) INTO nCust FROM :lCust;
+    lCt   = SELECT "V", "P" FROM "MTC_CA_F_RPT_LIST"(:CustType); SELECT COUNT(*) INTO nCt FROM :lCt;
+    lSt   = SELECT "V", "P" FROM "MTC_CA_F_RPT_LIST"(:SalType);  SELECT COUNT(*) INTO nSt FROM :lSt;
+    lItem = SELECT "V", "P" FROM "MTC_CA_F_RPT_LIST"(:Item);     SELECT COUNT(*) INTO nItem FROM :lItem;
+    lDoc  = SELECT "V", "P" FROM "MTC_CA_F_RPT_LIST"(:DocNum);   SELECT COUNT(*) INTO nDoc FROM :lDoc;
+    lnx = SELECT A.*, DAYS_BETWEEN(A."DocDate", :d1) AS "Age"
+            FROM "MTC_CA_R_AR_ACCR" A
+           WHERE A."RunId" = :rid
+             AND (:nCust = 0 OR EXISTS (SELECT 1 FROM :lCust X WHERE A."CardCode" LIKE X."P"))
+             AND (:nCt = 0 OR EXISTS (SELECT 1 FROM :lCt X WHERE A."CustType" = X."V"))
+             AND (:nSt = 0 OR EXISTS (SELECT 1 FROM :lSt X WHERE A."SalType" = X."V"))
+             AND (:nItem = 0 OR EXISTS (SELECT 1 FROM :lItem X WHERE A."ItemCode" LIKE X."P"))
+             AND (:nDoc = 0 OR EXISTS (SELECT 1 FROM :lDoc X WHERE TO_NVARCHAR(A."DocNum") LIKE X."P"))
+             AND (IFNULL(:Sample, '') = '' OR A."IsSample" = :Sample)
+             AND DAYS_BETWEEN(A."DocDate", :d1) >= :age;
+    IF :STYPE = '2' THEN
+        arDom := "MTC_CA_F_ACCT"('AR_ACCR_DOM', :fc);
+        arExp := "MTC_CA_F_ACCT"('AR_ACCR_EXP', :fc);
+        arVat := IFNULL("MTC_CA_F_ACCT"('AR_ACCR_VAT', :fc), "MTC_CA_F_ACCT"('VAT_OUT', :fc));
+        -- 核对不受筛选条件影响：取本次运行全部行
+        b = SELECT IFNULL("TransCode", CASE WHEN "IsSample" = 'Y' THEN '不计提·样品' ELSE '不计提·没有客户类型' END) AS "K",
+                   COUNT(*) AS "Cnt", SUM("GrossLC") AS "Gross", SUM("NetLC") AS "Net", SUM("VatLC") AS "Vat"
+              FROM "MTC_CA_R_AR_ACCR" WHERE "RunId" = :rid
+             GROUP BY IFNULL("TransCode", CASE WHEN "IsSample" = 'Y' THEN '不计提·样品' ELSE '不计提·没有客户类型' END);
+        j = SELECT "TransCode" AS "K",
+                   SUM(CASE WHEN "AcctCode" IN (:arDom, :arExp) THEN "Debit" - "Credit" ELSE 0 END) AS "Gross",
+                   SUM(CASE WHEN "AcctCode" NOT IN (:arDom, :arExp) AND "AcctCode" <> :arVat THEN "Credit" - "Debit" ELSE 0 END) AS "Net",
+                   SUM(CASE WHEN "AcctCode" = :arVat THEN "Credit" - "Debit" ELSE 0 END) AS "Vat"
+              FROM "MTC_CA_R_JDT" WHERE "RunId" = :rid AND "TransCode" IN ('AR01', 'AR02')
+             GROUP BY "TransCode";
+        k = SELECT "K" FROM :b UNION SELECT "K" FROM :j;
+        SELECT K."K" AS "凭证代码", MAX(B."Cnt") AS "未清行数",
+               CAST(ROUND(IFNULL(MAX(B."Gross"), 0), 2) AS DECIMAL(19,2)) AS "业务·含税（本币）",
+               CAST(ROUND(IFNULL(MAX(J."Gross"), 0), 2) AS DECIMAL(19,2)) AS "凭证·借应收暂估",
+               CAST(ROUND(IFNULL(MAX(B."Net"), 0), 2) AS DECIMAL(19,2)) AS "业务·未税（本币）",
+               CAST(ROUND(IFNULL(MAX(J."Net"), 0), 2) AS DECIMAL(19,2)) AS "凭证·贷收入",
+               CAST(ROUND(IFNULL(MAX(B."Vat"), 0), 2) AS DECIMAL(19,2)) AS "业务·税额（本币）",
+               CAST(ROUND(IFNULL(MAX(J."Vat"), 0), 2) AS DECIMAL(19,2)) AS "凭证·贷销项税",
+               CAST(ROUND(CASE WHEN K."K" IN ('AR01', 'AR02')
+                               THEN ABS(IFNULL(MAX(B."Gross"), 0) - IFNULL(MAX(J."Gross"), 0)) + ABS(IFNULL(MAX(B."Net"), 0) - IFNULL(MAX(J."Net"), 0))
+                                    + ABS(IFNULL(MAX(B."Vat"), 0) - IFNULL(MAX(J."Vat"), 0)) ELSE 0 END, 2) AS DECIMAL(19,2)) AS "差额绝对值合计"
+          FROM :k K LEFT JOIN :b B ON B."K" = K."K" LEFT JOIN :j J ON J."K" = K."K"
+         GROUP BY K."K" ORDER BY K."K";
+    ELSEIF :STYPE = '1' THEN
+        SELECT L."CardCode" AS "客户", C."CardName" AS "客户名称", L."CustType" AS "客户类型", L."SalType" AS "销售订单类型", L."IsSample" AS "样品",
+               L."TransCode" AS "凭证代码", CASE L."ObjType" WHEN '15' THEN '交货' ELSE '退货' END AS "单据", L."DocNum" AS "单号 Num", L."DocEntry" AS "单号 Entry",
+               L."LineNum" AS "行号", L."DocDate" AS "交货日期", L."Age" AS "账龄天数", L."ItemCode" AS "物料", I."ItemName" AS "物料名称",
+               CASE WHEN L."InvntItem" = 'Y' THEN '是' ELSE '否' END AS "库存物料",
+               CAST(ROUND(L."DocQty", 6) AS DECIMAL(19,6)) AS "交货数量", CAST(ROUND(L."InvQty", 6) AS DECIMAL(19,6)) AS "已开票数量",
+               CAST(ROUND(L."RetQty", 6) AS DECIMAL(19,6)) AS "已退货数量", CAST(ROUND(L."OpenQty", 6) AS DECIMAL(19,6)) AS "未清数量",
+               L."DocCur" AS "币种", CAST(ROUND(L."DocRate", 6) AS DECIMAL(19,6)) AS "汇率",
+               CAST(ROUND(L."Price", 6) AS DECIMAL(19,6)) AS "未税单价（原币）", CAST(ROUND(L."PriceAfVAT", 6) AS DECIMAL(19,6)) AS "含税单价（原币）",
+               CAST(ROUND(L."NetFC", 2) AS DECIMAL(19,2)) AS "原币·未税", CAST(ROUND(L."VatFC", 2) AS DECIMAL(19,2)) AS "原币·税额", CAST(ROUND(L."GrossFC", 2) AS DECIMAL(19,2)) AS "原币·含税",
+               CAST(ROUND(L."NetLC", 2) AS DECIMAL(19,2)) AS "本币·未税", CAST(ROUND(L."VatLC", 2) AS DECIMAL(19,2)) AS "本币·税额", CAST(ROUND(L."GrossLC", 2) AS DECIMAL(19,2)) AS "本币·含税",
+               L."RevAcct" AS "收入科目", L."ArAcct" AS "应收暂估科目"
+          FROM :lnx L LEFT JOIN "OCRD" C ON C."CardCode" = L."CardCode" LEFT JOIN "OITM" I ON I."ItemCode" = L."ItemCode"
+         ORDER BY L."CardCode", L."DocDate", L."DocEntry", L."LineNum";
+    ELSE
+        SELECT L."CardCode" AS "客户", MAX(C."CardName") AS "客户名称", MAX(L."CustType") AS "客户类型", L."DocCur" AS "币种", COUNT(*) AS "行数",
+               CAST(ROUND(SUM(L."GrossFC"), 2) AS DECIMAL(19,2)) AS "原币·含税",
+               CAST(ROUND(SUM(L."NetLC"), 2) AS DECIMAL(19,2)) AS "本币·未税", CAST(ROUND(SUM(L."VatLC"), 2) AS DECIMAL(19,2)) AS "本币·税额",
+               CAST(ROUND(SUM(L."GrossLC"), 2) AS DECIMAL(19,2)) AS "本币·含税",
+               CAST(ROUND(SUM(CASE WHEN L."TransCode" IS NOT NULL THEN L."GrossLC" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "其中计提（含税）",
+               CAST(ROUND(SUM(CASE WHEN L."Age" <= 30 THEN L."GrossLC" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（含税）·30 天内",
+               CAST(ROUND(SUM(CASE WHEN L."Age" BETWEEN 31 AND 60 THEN L."GrossLC" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（含税）·31–60 天",
+               CAST(ROUND(SUM(CASE WHEN L."Age" BETWEEN 61 AND 90 THEN L."GrossLC" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（含税）·61–90 天",
+               CAST(ROUND(SUM(CASE WHEN L."Age" BETWEEN 91 AND 180 THEN L."GrossLC" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（含税）·91–180 天",
+               CAST(ROUND(SUM(CASE WHEN L."Age" > 180 THEN L."GrossLC" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "账龄（含税）·180 天以上",
+               MIN(L."DocDate") AS "最早交货日期"
+          FROM :lnx L LEFT JOIN "OCRD" C ON C."CardCode" = L."CardCode"
+         GROUP BY L."CardCode", L."DocCur" ORDER BY L."CardCode", L."DocCur";
+    END IF;
+END
+
+@@
+-- @stmt 成本报表 21_reports.sql #25
 -- @needs @MTC_SALORDTYPE,@MTC_OMRV,@MTC_COST_IOTYPE,OINV.U_SalOrdType,ORIN.U_SalOrdType,ODLN.U_SalOrdType,ORDN.U_SalOrdType,PDN1.U_InitPrice,PDN1.U_IsPrice
 -- ---------------------------------------------------------------------
 -- R12 产品单位成本变动分析：本期与对比期相比单位成本变了多少，拆成材料价格、材料用量、费率、工时、委外加工费因素。
@@ -30156,7 +31035,7 @@ BEGIN
                CAST(P."Q1" AS DECIMAL(19,6)) AS "完工数量·本期", CAST(P."Q0" AS DECIMAL(19,6)) AS "完工数量·对比期",
                CAST(P."A1" / P."Q1" AS DECIMAL(19,6)) AS "单位成本·本期", CAST(P."A0" / P."Q0" AS DECIMAL(19,6)) AS "单位成本·对比期",
                CAST(P."A1" / P."Q1" - P."A0" / P."Q0" AS DECIMAL(19,6)) AS "单位成本·变动",
-               CAST((P."A1" / P."Q1" - P."A0" / P."Q0") * 100 / NULLIF(P."A0" / P."Q0", 0) AS DECIMAL(19,2)) AS "单位成本·变动 %",
+               CAST(ROUND((P."A1" / P."Q1" - P."A0" / P."Q0") * 100 / NULLIF(P."A0" / P."Q0", 0), 2) AS DECIMAL(19,2)) AS "单位成本·变动 %",
                CAST(IFNULL(X."EP", 0) AS DECIMAL(19,6)) AS "因素·材料价格", CAST(IFNULL(X."EU", 0) AS DECIMAL(19,6)) AS "因素·材料用量",
                CAST(CASE WHEN P."H1" <> 0 AND P."H0" <> 0 THEN (P."F1" / P."H1" - P."F0" / P."H0") * (P."H1" / P."Q1") ELSE P."F1" / P."Q1" - P."F0" / P."Q0" END AS DECIMAL(19,6)) AS "因素·费率",
                CAST(CASE WHEN P."H1" <> 0 AND P."H0" <> 0 THEN (P."H1" / P."Q1" - P."H0" / P."Q0") * (P."F0" / P."H0") ELSE 0 END AS DECIMAL(19,6)) AS "因素·工时",
@@ -30172,7 +31051,7 @@ BEGIN
 END
 
 @@
--- @stmt 成本报表 21_reports.sql #25
+-- @stmt 成本报表 21_reports.sql #26
 -- @needs @MTC_SALORDTYPE,@MTC_OMRV,@MTC_COST_IOTYPE,OINV.U_SalOrdType,ORIN.U_SalOrdType,ODLN.U_SalOrdType,ORDN.U_SalOrdType,PDN1.U_InitPrice,PDN1.U_IsPrice
 -- ---------------------------------------------------------------------
 -- R13 材料用量差异（损耗）：订单实际领用与按完工数折算的计划用量之差。
@@ -30233,15 +31112,15 @@ BEGIN
     SELECT X."Prod" AS "产品", PM."ItemName" AS "产品名称", X."FcCode" AS "账期", "MTC_CA_F_RPT_OTNAME"(X."OrderType") AS "订单单据", X."OrderNum" AS "订单号 Num",
            X."Mat" AS "材料", MM."ItemName" AS "材料名称", X."Cnt" AS "订单数", CAST(X."CumQ" AS DECIMAL(19,6)) AS "累计完工数",
            CAST(X."PQ" AS DECIMAL(19,6)) AS "订单计划用量", CAST(X."SQ" AS DECIMAL(19,6)) AS "按完工折算标准用量", CAST(X."AQ" AS DECIMAL(19,6)) AS "实际领用",
-           CAST(X."AQ" - X."SQ" AS DECIMAL(19,6)) AS "差异·数量", CAST((X."AQ" - X."SQ") * 100 / NULLIF(X."SQ", 0) AS DECIMAL(19,2)) AS "差异·%",
-           CAST(X."AA" / NULLIF(X."AQ", 0) AS DECIMAL(19,6)) AS "平均领料单价", CAST(X."DA" AS DECIMAL(19,2)) AS "差异·金额", X."Note" AS "说明"
+           CAST(X."AQ" - X."SQ" AS DECIMAL(19,6)) AS "差异·数量", CAST(ROUND((X."AQ" - X."SQ") * 100 / NULLIF(X."SQ", 0), 2) AS DECIMAL(19,2)) AS "差异·%",
+           CAST(X."AA" / NULLIF(X."AQ", 0) AS DECIMAL(19,6)) AS "平均领料单价", CAST(ROUND(X."DA", 2) AS DECIMAL(19,2)) AS "差异·金额", X."Note" AS "说明"
       FROM :o X LEFT JOIN "OITM" PM ON PM."ItemCode" = X."Prod" LEFT JOIN "OITM" MM ON MM."ItemCode" = X."Mat"
      WHERE :th = 0 OR X."SQ" = 0 OR X."AQ" = 0 OR ABS(X."AQ" - X."SQ") * 100 >= :th * ABS(X."SQ")
      ORDER BY X."Prod", X."FcCode", X."OrderNum", ABS(X."DA") DESC, X."Mat";
 END
 
 @@
--- @stmt 成本报表 21_reports.sql #26
+-- @stmt 成本报表 21_reports.sql #27
 -- @needs @MTC_SALORDTYPE,@MTC_OMRV,@MTC_COST_IOTYPE,OINV.U_SalOrdType,ORIN.U_SalOrdType,ODLN.U_SalOrdType,ORDN.U_SalOrdType,PDN1.U_InitPrice,PDN1.U_IsPrice
 -- ---------------------------------------------------------------------
 -- R14 产品毛利分析：本期开票收入与结转的销售成本（同 DN03 口径）对比。
@@ -30314,9 +31193,9 @@ BEGIN
         SELECT CASE F."ObjType" WHEN '13' THEN '应收发票' WHEN '14' THEN '应收贷项' WHEN '15' THEN '交货（尾差）' ELSE '退货（尾差）' END AS "单据",
                F."DocNum" AS "单号 Num", F."DocEntry" AS "单号 Entry", F."LineNum" AS "行号", F."DocDate" AS "日期", F."CardCode" AS "客户", F."CardName" AS "客户名称",
                F."CustType" AS "客户类型", F."SalType" AS "销售订单类型", F."IsSample" AS "样品", F."ItemCode" AS "物料", F."Dscription" AS "物料描述",
-               F."Qty" AS "数量", CAST(F."Rev" AS DECIMAL(19,2)) AS "销售收入", CAST(F."Cost" AS DECIMAL(19,2)) AS "销售成本",
-               CAST(F."Rev" - IFNULL(F."Cost", 0) AS DECIMAL(19,2)) AS "毛利",
-               CAST((F."Rev" - IFNULL(F."Cost", 0)) * 100 / NULLIF(F."Rev", 0) AS DECIMAL(19,2)) AS "毛利率 %", F."Note" AS "说明"
+               F."Qty" AS "数量", CAST(ROUND(F."Rev", 2) AS DECIMAL(19,2)) AS "销售收入", CAST(ROUND(F."Cost", 2) AS DECIMAL(19,2)) AS "销售成本",
+               CAST(ROUND(F."Rev" - IFNULL(F."Cost", 0), 2) AS DECIMAL(19,2)) AS "毛利",
+               CAST(ROUND((F."Rev" - IFNULL(F."Cost", 0)) * 100 / NULLIF(F."Rev", 0), 2) AS DECIMAL(19,2)) AS "毛利率 %", F."Note" AS "说明"
           FROM :f F ORDER BY F."DocDate", F."ObjType", F."DocEntry", F."LineNum";
     ELSE
         -- 分组键先在子查询里算好（HANA 不认 SELECT / GROUP BY 中带参数的 CASE 是同一表达式）
@@ -30324,11 +31203,11 @@ BEGIN
                MAX(CASE WHEN :STYPE IN ('1', '2') THEN F."CustType" END) AS "客户类型",
                F."KItem" AS "物料",
                MAX(CASE WHEN :STYPE IN ('0', '2') OR IFNULL(:STYPE, '') = '' THEN F."ItemName" END) AS "物料名称",
-               CAST(SUM(F."Qty") AS DECIMAL(19,6)) AS "数量", CAST(SUM(F."Rev") AS DECIMAL(19,2)) AS "销售收入", CAST(SUM(IFNULL(F."Cost", 0)) AS DECIMAL(19,2)) AS "销售成本",
-               CAST(SUM(F."Rev") - SUM(IFNULL(F."Cost", 0)) AS DECIMAL(19,2)) AS "毛利",
-               CAST((SUM(F."Rev") - SUM(IFNULL(F."Cost", 0))) * 100 / NULLIF(SUM(F."Rev"), 0) AS DECIMAL(19,2)) AS "毛利率 %",
+               CAST(SUM(F."Qty") AS DECIMAL(19,6)) AS "数量", CAST(ROUND(SUM(F."Rev"), 2) AS DECIMAL(19,2)) AS "销售收入", CAST(ROUND(SUM(IFNULL(F."Cost", 0)), 2) AS DECIMAL(19,2)) AS "销售成本",
+               CAST(ROUND(SUM(F."Rev") - SUM(IFNULL(F."Cost", 0)), 2) AS DECIMAL(19,2)) AS "毛利",
+               CAST(ROUND((SUM(F."Rev") - SUM(IFNULL(F."Cost", 0))) * 100 / NULLIF(SUM(F."Rev"), 0), 2) AS DECIMAL(19,2)) AS "毛利率 %",
                CAST(SUM(F."Rev") / NULLIF(SUM(F."Qty"), 0) AS DECIMAL(19,6)) AS "单位售价", CAST(SUM(IFNULL(F."Cost", 0)) / NULLIF(SUM(F."Qty"), 0) AS DECIMAL(19,6)) AS "单位成本",
-               CAST(SUM(CASE WHEN F."Note" = '无交货成本' THEN F."Rev" ELSE 0 END) AS DECIMAL(19,2)) AS "其中无交货成本的收入"
+               CAST(ROUND(SUM(CASE WHEN F."Note" = '无交货成本' THEN F."Rev" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "其中无交货成本的收入"
           FROM (SELECT B.*, CASE WHEN :STYPE IN ('1', '2') THEN B."CardCode" END AS "KCard",
                        CASE WHEN :STYPE IN ('0', '2') OR IFNULL(:STYPE, '') = '' THEN B."ItemCode" END AS "KItem"
                   FROM :f B) F
@@ -30338,7 +31217,7 @@ BEGIN
 END
 
 @@
--- @stmt 成本报表 21_reports.sql #27
+-- @stmt 成本报表 21_reports.sql #28
 -- @needs @MTC_SALORDTYPE,@MTC_OMRV,@MTC_COST_IOTYPE,OINV.U_SalOrdType,ORIN.U_SalOrdType,ODLN.U_SalOrdType,ORDN.U_SalOrdType,PDN1.U_InitPrice,PDN1.U_IsPrice
 -- ---------------------------------------------------------------------
 -- R15 费用池费用率趋势：各期每个费用池的归集额、工时、每工时费用及环比。
@@ -30367,20 +31246,20 @@ BEGIN
           FROM :p P LEFT JOIN :a A ON A."RunId" = P."RunId" AND A."PoolCode" = P."PoolCode" AND A."Elem" = P."Elem"
          WHERE (:el = '' OR P."Elem" = :el) AND (:nPool = 0 OR EXISTS (SELECT 1 FROM :lPool X WHERE P."PoolCode" = X."V"));
     SELECT T."PoolCode" AS "费用池", C."PoolName" AS "费用池名称", CASE T."Elem" WHEN 'MFG' THEN '制造' ELSE '人工' END AS "要素", T."FcCode" AS "账期",
-           CAST(T."Amt" AS DECIMAL(19,2)) AS "归集金额", CAST(T."Alloc" AS DECIMAL(19,2)) AS "已分配", CAST(T."Amt" - T."Alloc" AS DECIMAL(19,2)) AS "未分配",
+           CAST(ROUND(T."Amt", 2) AS DECIMAL(19,2)) AS "归集金额", CAST(ROUND(T."Alloc", 2) AS DECIMAL(19,2)) AS "已分配", CAST(ROUND(T."Amt" - T."Alloc", 2) AS DECIMAL(19,2)) AS "未分配",
            T."Cnt" AS "分配订单数", CAST(T."Q" AS DECIMAL(19,6)) AS "入库数量", CAST(T."W" AS DECIMAL(19,6)) AS "工时",
            CAST(T."Rate" AS DECIMAL(19,6)) AS "每工时费用",
            CAST(LAG(T."Rate") OVER (PARTITION BY T."PoolCode", T."Elem" ORDER BY T."FcCode") AS DECIMAL(19,6)) AS "上期每工时费用",
-           CAST((T."Rate" - LAG(T."Rate") OVER (PARTITION BY T."PoolCode", T."Elem" ORDER BY T."FcCode")) * 100
-                / NULLIF(LAG(T."Rate") OVER (PARTITION BY T."PoolCode", T."Elem" ORDER BY T."FcCode"), 0) AS DECIMAL(19,2)) AS "环比 %",
-           CAST((T."Amt" - LAG(T."Amt") OVER (PARTITION BY T."PoolCode", T."Elem" ORDER BY T."FcCode")) * 100
-                / NULLIF(LAG(T."Amt") OVER (PARTITION BY T."PoolCode", T."Elem" ORDER BY T."FcCode"), 0) AS DECIMAL(19,2)) AS "归集额环比 %"
+           CAST(ROUND((T."Rate" - LAG(T."Rate") OVER (PARTITION BY T."PoolCode", T."Elem" ORDER BY T."FcCode")) * 100
+                / NULLIF(LAG(T."Rate") OVER (PARTITION BY T."PoolCode", T."Elem" ORDER BY T."FcCode"), 0), 2) AS DECIMAL(19,2)) AS "环比 %",
+           CAST(ROUND((T."Amt" - LAG(T."Amt") OVER (PARTITION BY T."PoolCode", T."Elem" ORDER BY T."FcCode")) * 100
+                / NULLIF(LAG(T."Amt") OVER (PARTITION BY T."PoolCode", T."Elem" ORDER BY T."FcCode"), 0), 2) AS DECIMAL(19,2)) AS "归集额环比 %"
       FROM :t T LEFT JOIN "MTC_CA_C_POOL" C ON C."PoolCode" = T."PoolCode"
      ORDER BY T."PoolCode", T."Elem", T."FcCode";
 END
 
 @@
--- @stmt 成本报表 21_reports.sql #28
+-- @stmt 成本报表 21_reports.sql #29
 -- @needs @MTC_SALORDTYPE,@MTC_OMRV,@MTC_COST_IOTYPE,OINV.U_SalOrdType,ORIN.U_SalOrdType,ODLN.U_SalOrdType,ORDN.U_SalOrdType,PDN1.U_InitPrice,PDN1.U_IsPrice
 -- ---------------------------------------------------------------------
 -- R16 期末存货结构：期末存货按类别（原材料 / 半成品 / 产成品 / 在产品 / 发出商品）、物料组、物料的金额和占比，与对比期比较，带最后动账日期。
@@ -30428,10 +31307,10 @@ BEGIN
                GROUP BY "ItemCode";
         SELECT X."Cls" AS "存货类别", X."Grp" AS "物料组", X."ItemCode" AS "物料", MAX(X."ItemName") AS "名称",
                CAST(SUM(CASE WHEN X."W" = 'C' THEN X."Qty" END) AS DECIMAL(19,6)) AS "本期末·数量",
-               CAST(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE 0 END) AS DECIMAL(19,2)) AS "本期末·金额",
-               CAST(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE 0 END) * 100 / NULLIF(:tot, 0) AS DECIMAL(19,4)) AS "本期末·占比 %",
-               CAST(SUM(CASE WHEN X."W" = 'P' THEN X."Amt" ELSE 0 END) AS DECIMAL(19,2)) AS "对比期末·金额",
-               CAST(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE -X."Amt" END) AS DECIMAL(19,2)) AS "变动",
+               CAST(ROUND(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "本期末·金额",
+               CAST(ROUND(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE 0 END) * 100 / NULLIF(:tot, 0), 4) AS DECIMAL(19,4)) AS "本期末·占比 %",
+               CAST(ROUND(SUM(CASE WHEN X."W" = 'P' THEN X."Amt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "对比期末·金额",
+               CAST(ROUND(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE -X."Amt" END), 2) AS DECIMAL(19,2)) AS "变动",
                MAX(L."LastDate") AS "最后动账日期", MONTHS_BETWEEN(MAX(L."LastDate"), :d1) AS "无动账月数"
           FROM :c2 X LEFT JOIN :lst L ON X."Kind" = 'STOCK' AND L."ItemCode" = X."ItemCode"
          GROUP BY X."Cls", X."Grp", X."ItemCode"
@@ -30440,11 +31319,11 @@ BEGIN
         -- 分组键先在子查询里算好（HANA 不认 SELECT / GROUP BY 中带参数的 CASE 是同一表达式）
         SELECT X."Cls" AS "存货类别", X."KGrp" AS "物料组", MAX(G."ItmsGrpNam") AS "物料组名称",
                COUNT(DISTINCT CASE WHEN X."W" = 'C' THEN X."ItemCode" END) AS "物料数",
-               CAST(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE 0 END) AS DECIMAL(19,2)) AS "本期末·金额",
-               CAST(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE 0 END) * 100 / NULLIF(:tot, 0) AS DECIMAL(19,4)) AS "本期末·占比 %",
-               CAST(SUM(CASE WHEN X."W" = 'P' THEN X."Amt" ELSE 0 END) AS DECIMAL(19,2)) AS "对比期末·金额",
-               CAST(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE -X."Amt" END) AS DECIMAL(19,2)) AS "变动",
-               CAST(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE -X."Amt" END) * 100 / NULLIF(SUM(CASE WHEN X."W" = 'P' THEN X."Amt" ELSE 0 END), 0) AS DECIMAL(19,2)) AS "变动 %"
+               CAST(ROUND(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "本期末·金额",
+               CAST(ROUND(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE 0 END) * 100 / NULLIF(:tot, 0), 4) AS DECIMAL(19,4)) AS "本期末·占比 %",
+               CAST(ROUND(SUM(CASE WHEN X."W" = 'P' THEN X."Amt" ELSE 0 END), 2) AS DECIMAL(19,2)) AS "对比期末·金额",
+               CAST(ROUND(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE -X."Amt" END), 2) AS DECIMAL(19,2)) AS "变动",
+               CAST(ROUND(SUM(CASE WHEN X."W" = 'C' THEN X."Amt" ELSE -X."Amt" END) * 100 / NULLIF(SUM(CASE WHEN X."W" = 'P' THEN X."Amt" ELSE 0 END), 0), 2) AS DECIMAL(19,2)) AS "变动 %"
           FROM (SELECT C.*, CASE WHEN :STYPE = '1' THEN C."Grp" END AS "KGrp" FROM :c2 C) X
           LEFT JOIN "OITB" G ON TO_NVARCHAR(G."ItmsGrpCod") = X."KGrp"
          GROUP BY X."Cls", X."KGrp"
@@ -30454,7 +31333,7 @@ BEGIN
 END
 
 @@
--- @stmt 成本报表 21_reports.sql #29
+-- @stmt 成本报表 21_reports.sql #30
 -- @needs @MTC_SALORDTYPE,@MTC_OMRV,@MTC_COST_IOTYPE,OINV.U_SalOrdType,ORIN.U_SalOrdType,ODLN.U_SalOrdType,ORDN.U_SalOrdType,PDN1.U_InitPrice,PDN1.U_IsPrice
 -- ---------------------------------------------------------------------
 -- R19 在产品汇总表（用户 2026-11-01）：期初在产品 + 本期领料 + 本级分摊 − 完工转出 − 关单差异 = 期末在产品（四项），
@@ -30535,58 +31414,58 @@ BEGIN
              + ABS(G."WMat") + ABS(G."WLab") + ABS(G."WMfg") + ABS(G."WSub") >= 0.005;
     IF :STYPE = '1' THEN
         SELECT R."KProd" AS "产品", M."ItemName" AS "产品名称", TO_NVARCHAR(M."ItmsGrpCod") AS "物料组", R."Cnt" AS "订单数",
-               CAST(R."BMat" AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(R."BLab" AS DECIMAL(19,2)) AS "期初在产品·人工",
-               CAST(R."BMfg" AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(R."BSub" AS DECIMAL(19,2)) AS "期初在产品·委外", CAST(R."B" AS DECIMAL(19,2)) AS "期初在产品·合计",
-               CAST(R."Iss" AS DECIMAL(19,2)) AS "本期·领料", CAST(R."Alc" AS DECIMAL(19,2)) AS "本期·本级分摊",
-               CAST(R."Car" AS DECIMAL(19,2)) AS "本期·完工转出", CAST(R."Cls" AS DECIMAL(19,2)) AS "本期·关单差异",
-               CAST(R."WMat" AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(R."WLab" AS DECIMAL(19,2)) AS "期末在产品·人工",
-               CAST(R."WMfg" AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(R."WSub" AS DECIMAL(19,2)) AS "期末在产品·委外", CAST(R."W" AS DECIMAL(19,2)) AS "期末在产品·合计",
-               CAST(R."B" + R."Iss" + R."Alc" - R."Car" - R."Cls" - R."W" AS DECIMAL(19,2)) AS "勾稽差额"
+               CAST(ROUND(R."BMat", 2) AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(ROUND(R."BLab", 2) AS DECIMAL(19,2)) AS "期初在产品·人工",
+               CAST(ROUND(R."BMfg", 2) AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(ROUND(R."BSub", 2) AS DECIMAL(19,2)) AS "期初在产品·委外", CAST(ROUND(R."B", 2) AS DECIMAL(19,2)) AS "期初在产品·合计",
+               CAST(ROUND(R."Iss", 2) AS DECIMAL(19,2)) AS "本期·领料", CAST(ROUND(R."Alc", 2) AS DECIMAL(19,2)) AS "本期·本级分摊",
+               CAST(ROUND(R."Car", 2) AS DECIMAL(19,2)) AS "本期·完工转出", CAST(ROUND(R."Cls", 2) AS DECIMAL(19,2)) AS "本期·关单差异",
+               CAST(ROUND(R."WMat", 2) AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(ROUND(R."WLab", 2) AS DECIMAL(19,2)) AS "期末在产品·人工",
+               CAST(ROUND(R."WMfg", 2) AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(ROUND(R."WSub", 2) AS DECIMAL(19,2)) AS "期末在产品·委外", CAST(ROUND(R."W", 2) AS DECIMAL(19,2)) AS "期末在产品·合计",
+               CAST(ROUND(R."B" + R."Iss" + R."Alc" - R."Car" - R."Cls" - R."W", 2) AS DECIMAL(19,2)) AS "勾稽差额"
           FROM :r R LEFT JOIN "OITM" M ON M."ItemCode" = R."KProd"
          ORDER BY R."KProd";
     ELSEIF :STYPE = '2' THEN
         SELECT R."KMat" AS "材料",
                CASE R."KMat" WHEN '#SUBFEE' THEN '委外加工费' WHEN '#ALLOC' THEN '本级分摊（人工 + 制造，随完工全部转出）' ELSE M."ItemName" END AS "材料名称",
                TO_NVARCHAR(M."ItmsGrpCod") AS "物料组", R."Cnt" AS "订单数",
-               CAST(R."BMat" AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(R."BLab" AS DECIMAL(19,2)) AS "期初在产品·人工",
-               CAST(R."BMfg" AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(R."BSub" AS DECIMAL(19,2)) AS "期初在产品·委外", CAST(R."B" AS DECIMAL(19,2)) AS "期初在产品·合计",
-               CAST(R."Iss" AS DECIMAL(19,2)) AS "本期·领料", CAST(R."Alc" AS DECIMAL(19,2)) AS "本期·本级分摊",
-               CAST(R."Car" AS DECIMAL(19,2)) AS "本期·完工转出", CAST(R."Cls" AS DECIMAL(19,2)) AS "本期·关单差异",
-               CAST(R."WMat" AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(R."WLab" AS DECIMAL(19,2)) AS "期末在产品·人工",
-               CAST(R."WMfg" AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(R."WSub" AS DECIMAL(19,2)) AS "期末在产品·委外", CAST(R."W" AS DECIMAL(19,2)) AS "期末在产品·合计",
-               CAST(R."B" + R."Iss" + R."Alc" - R."Car" - R."Cls" - R."W" AS DECIMAL(19,2)) AS "勾稽差额"
+               CAST(ROUND(R."BMat", 2) AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(ROUND(R."BLab", 2) AS DECIMAL(19,2)) AS "期初在产品·人工",
+               CAST(ROUND(R."BMfg", 2) AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(ROUND(R."BSub", 2) AS DECIMAL(19,2)) AS "期初在产品·委外", CAST(ROUND(R."B", 2) AS DECIMAL(19,2)) AS "期初在产品·合计",
+               CAST(ROUND(R."Iss", 2) AS DECIMAL(19,2)) AS "本期·领料", CAST(ROUND(R."Alc", 2) AS DECIMAL(19,2)) AS "本期·本级分摊",
+               CAST(ROUND(R."Car", 2) AS DECIMAL(19,2)) AS "本期·完工转出", CAST(ROUND(R."Cls", 2) AS DECIMAL(19,2)) AS "本期·关单差异",
+               CAST(ROUND(R."WMat", 2) AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(ROUND(R."WLab", 2) AS DECIMAL(19,2)) AS "期末在产品·人工",
+               CAST(ROUND(R."WMfg", 2) AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(ROUND(R."WSub", 2) AS DECIMAL(19,2)) AS "期末在产品·委外", CAST(ROUND(R."W", 2) AS DECIMAL(19,2)) AS "期末在产品·合计",
+               CAST(ROUND(R."B" + R."Iss" + R."Alc" - R."Car" - R."Cls" - R."W", 2) AS DECIMAL(19,2)) AS "勾稽差额"
           FROM :r R LEFT JOIN "OITM" M ON M."ItemCode" = R."KMat"
          ORDER BY CASE R."KMat" WHEN '#SUBFEE' THEN 1 WHEN '#ALLOC' THEN 2 ELSE 0 END, R."KMat";
     ELSEIF :STYPE = '3' THEN
         SELECT R."KCat" AS "核算类别", "MTC_CA_F_RPT_OTNAME"(R."KOT") AS "订单单据", R."OrderNum" AS "订单号 Num", R."KOE" AS "订单 Entry", "MTC_CA_F_RPT_WTNAME"(R."KWt") AS "订单类型",
                R."KProd" AS "产品", M."ItemName" AS "产品名称", R."CardCode" AS "委外供应商", R."StatusAtEnd" AS "期末状态", R."ClosedInFc" AS "按关单处理",
                CAST(R."PlannedQty" AS DECIMAL(19,6)) AS "计划数", CAST(R."CumQ" AS DECIMAL(19,6)) AS "累计完工",
-               CAST(R."CumQ" * 100 / NULLIF(R."PlannedQty", 0) AS DECIMAL(19,2)) AS "完工率 %",
-               CAST(R."BMat" AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(R."BLab" AS DECIMAL(19,2)) AS "期初在产品·人工",
-               CAST(R."BMfg" AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(R."BSub" AS DECIMAL(19,2)) AS "期初在产品·委外", CAST(R."B" AS DECIMAL(19,2)) AS "期初在产品·合计",
-               CAST(R."Iss" AS DECIMAL(19,2)) AS "本期·领料", CAST(R."Alc" AS DECIMAL(19,2)) AS "本期·本级分摊",
-               CAST(R."Car" AS DECIMAL(19,2)) AS "本期·完工转出", CAST(R."Cls" AS DECIMAL(19,2)) AS "本期·关单差异",
-               CAST(R."WMat" AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(R."WLab" AS DECIMAL(19,2)) AS "期末在产品·人工",
-               CAST(R."WMfg" AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(R."WSub" AS DECIMAL(19,2)) AS "期末在产品·委外", CAST(R."W" AS DECIMAL(19,2)) AS "期末在产品·合计",
-               CAST(R."B" + R."Iss" + R."Alc" - R."Car" - R."Cls" - R."W" AS DECIMAL(19,2)) AS "勾稽差额"
+               CAST(ROUND(R."CumQ" * 100 / NULLIF(R."PlannedQty", 0), 2) AS DECIMAL(19,2)) AS "完工率 %",
+               CAST(ROUND(R."BMat", 2) AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(ROUND(R."BLab", 2) AS DECIMAL(19,2)) AS "期初在产品·人工",
+               CAST(ROUND(R."BMfg", 2) AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(ROUND(R."BSub", 2) AS DECIMAL(19,2)) AS "期初在产品·委外", CAST(ROUND(R."B", 2) AS DECIMAL(19,2)) AS "期初在产品·合计",
+               CAST(ROUND(R."Iss", 2) AS DECIMAL(19,2)) AS "本期·领料", CAST(ROUND(R."Alc", 2) AS DECIMAL(19,2)) AS "本期·本级分摊",
+               CAST(ROUND(R."Car", 2) AS DECIMAL(19,2)) AS "本期·完工转出", CAST(ROUND(R."Cls", 2) AS DECIMAL(19,2)) AS "本期·关单差异",
+               CAST(ROUND(R."WMat", 2) AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(ROUND(R."WLab", 2) AS DECIMAL(19,2)) AS "期末在产品·人工",
+               CAST(ROUND(R."WMfg", 2) AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(ROUND(R."WSub", 2) AS DECIMAL(19,2)) AS "期末在产品·委外", CAST(ROUND(R."W", 2) AS DECIMAL(19,2)) AS "期末在产品·合计",
+               CAST(ROUND(R."B" + R."Iss" + R."Alc" - R."Car" - R."Cls" - R."W", 2) AS DECIMAL(19,2)) AS "勾稽差额"
           FROM :r R LEFT JOIN "OITM" M ON M."ItemCode" = R."KProd"
          ORDER BY R."KCat", R."KOT", R."KOE";
     ELSE
         SELECT R."KCat" AS "核算类别", "MTC_CA_F_RPT_WTNAME"(R."KWt") AS "订单类型", R."Cnt" AS "订单数",
-               CAST(R."BMat" AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(R."BLab" AS DECIMAL(19,2)) AS "期初在产品·人工",
-               CAST(R."BMfg" AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(R."BSub" AS DECIMAL(19,2)) AS "期初在产品·委外", CAST(R."B" AS DECIMAL(19,2)) AS "期初在产品·合计",
-               CAST(R."Iss" AS DECIMAL(19,2)) AS "本期·领料", CAST(R."Alc" AS DECIMAL(19,2)) AS "本期·本级分摊",
-               CAST(R."Car" AS DECIMAL(19,2)) AS "本期·完工转出", CAST(R."Cls" AS DECIMAL(19,2)) AS "本期·关单差异",
-               CAST(R."WMat" AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(R."WLab" AS DECIMAL(19,2)) AS "期末在产品·人工",
-               CAST(R."WMfg" AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(R."WSub" AS DECIMAL(19,2)) AS "期末在产品·委外", CAST(R."W" AS DECIMAL(19,2)) AS "期末在产品·合计",
-               CAST(R."B" + R."Iss" + R."Alc" - R."Car" - R."Cls" - R."W" AS DECIMAL(19,2)) AS "勾稽差额"
+               CAST(ROUND(R."BMat", 2) AS DECIMAL(19,2)) AS "期初在产品·材料", CAST(ROUND(R."BLab", 2) AS DECIMAL(19,2)) AS "期初在产品·人工",
+               CAST(ROUND(R."BMfg", 2) AS DECIMAL(19,2)) AS "期初在产品·制造", CAST(ROUND(R."BSub", 2) AS DECIMAL(19,2)) AS "期初在产品·委外", CAST(ROUND(R."B", 2) AS DECIMAL(19,2)) AS "期初在产品·合计",
+               CAST(ROUND(R."Iss", 2) AS DECIMAL(19,2)) AS "本期·领料", CAST(ROUND(R."Alc", 2) AS DECIMAL(19,2)) AS "本期·本级分摊",
+               CAST(ROUND(R."Car", 2) AS DECIMAL(19,2)) AS "本期·完工转出", CAST(ROUND(R."Cls", 2) AS DECIMAL(19,2)) AS "本期·关单差异",
+               CAST(ROUND(R."WMat", 2) AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(ROUND(R."WLab", 2) AS DECIMAL(19,2)) AS "期末在产品·人工",
+               CAST(ROUND(R."WMfg", 2) AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(ROUND(R."WSub", 2) AS DECIMAL(19,2)) AS "期末在产品·委外", CAST(ROUND(R."W", 2) AS DECIMAL(19,2)) AS "期末在产品·合计",
+               CAST(ROUND(R."B" + R."Iss" + R."Alc" - R."Car" - R."Cls" - R."W", 2) AS DECIMAL(19,2)) AS "勾稽差额"
           FROM :r R
          ORDER BY R."KCat", R."KWt";
     END IF;
 END
 
 @@
--- @stmt 成本报表 21_reports.sql #30
+-- @stmt 成本报表 21_reports.sql #31
 -- @needs @MTC_SALORDTYPE,@MTC_OMRV,@MTC_COST_IOTYPE,OINV.U_SalOrdType,ORIN.U_SalOrdType,ODLN.U_SalOrdType,ORDN.U_SalOrdType,PDN1.U_InitPrice,PDN1.U_IsPrice
 -- ---------------------------------------------------------------------
 -- R20 在产品明细表（用户 2026-11-01）：一行 = 账期 × 订单 × 材料，期初在产品 + 本期领料 − 完工转出 − 关单差异 = 期末在产品（四项）。
@@ -30639,20 +31518,20 @@ BEGIN
            D."ItemCode" AS "产品", D."ItemName" AS "产品名称", D."Grp" AS "物料组", D."CardCode" AS "委外供应商", D."PostDate" AS "订单日期",
            D."StatusAtEnd" AS "期末状态", D."ClosedInFc" AS "按关单处理",
            CAST(D."PlannedQty" AS DECIMAL(19,6)) AS "计划数", CAST(D."CumQ" AS DECIMAL(19,6)) AS "累计完工",
-           CAST(D."CumQ" * 100 / NULLIF(D."PlannedQty", 0) AS DECIMAL(19,2)) AS "完工率 %",
+           CAST(ROUND(D."CumQ" * 100 / NULLIF(D."PlannedQty", 0), 2) AS DECIMAL(19,2)) AS "完工率 %",
            D."Mat" AS "材料", CASE WHEN D."Mat" = '#SUBFEE' THEN '委外加工费' ELSE I."ItemName" END AS "材料名称",
            CAST(D."PQ" AS DECIMAL(19,6)) AS "用量·计划用量",
            CAST(CASE WHEN IFNULL(D."PlannedQty", 0) > 0 AND D."PQ" IS NOT NULL THEN D."CumQ" * D."PQ" / D."PlannedQty" END AS DECIMAL(19,6)) AS "用量·按完工折算",
            CAST(D."AQ" AS DECIMAL(19,6)) AS "用量·累计领料",
-           CAST(D."AA" AS DECIMAL(19,2)) AS "累计·领料金额", CAST(D."AC" AS DECIMAL(19,2)) AS "累计·完工转出", CAST(D."Ratio" AS DECIMAL(19,6)) AS "本期结转比例",
-           CAST(D."B" AS DECIMAL(19,2)) AS "期初在产品",
-           CAST(D."IssQty" AS DECIMAL(19,6)) AS "本期领料·数量", CAST(D."Iss" AS DECIMAL(19,2)) AS "本期领料·金额",
-           CAST(D."Car" AS DECIMAL(19,2)) AS "本期完工转出", CAST(D."Cls" AS DECIMAL(19,2)) AS "本期关单差异",
-           CAST(D."WipMat" AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(D."WipLab" AS DECIMAL(19,2)) AS "期末在产品·人工",
-           CAST(D."WipMfg" AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(D."WipSub" AS DECIMAL(19,2)) AS "期末在产品·委外",
-           CAST(D."W" AS DECIMAL(19,2)) AS "期末在产品·合计",
+           CAST(ROUND(D."AA", 2) AS DECIMAL(19,2)) AS "累计·领料金额", CAST(ROUND(D."AC", 2) AS DECIMAL(19,2)) AS "累计·完工转出", CAST(D."Ratio" AS DECIMAL(19,6)) AS "本期结转比例",
+           CAST(ROUND(D."B", 2) AS DECIMAL(19,2)) AS "期初在产品",
+           CAST(D."IssQty" AS DECIMAL(19,6)) AS "本期领料·数量", CAST(ROUND(D."Iss", 2) AS DECIMAL(19,2)) AS "本期领料·金额",
+           CAST(ROUND(D."Car", 2) AS DECIMAL(19,2)) AS "本期完工转出", CAST(ROUND(D."Cls", 2) AS DECIMAL(19,2)) AS "本期关单差异",
+           CAST(ROUND(D."WipMat", 2) AS DECIMAL(19,2)) AS "期末在产品·材料", CAST(ROUND(D."WipLab", 2) AS DECIMAL(19,2)) AS "期末在产品·人工",
+           CAST(ROUND(D."WipMfg", 2) AS DECIMAL(19,2)) AS "期末在产品·制造", CAST(ROUND(D."WipSub", 2) AS DECIMAL(19,2)) AS "期末在产品·委外",
+           CAST(ROUND(D."W", 2) AS DECIMAL(19,2)) AS "期末在产品·合计",
            CAST(CASE WHEN D."Mat" <> '#SUBFEE' THEN D."AQ" * D."W" / NULLIF(D."AA", 0) END AS DECIMAL(19,6)) AS "期末在产品·折算数量",
-           CAST(D."B" + D."Iss" - D."Car" - D."Cls" - D."W" AS DECIMAL(19,2)) AS "勾稽差额"
+           CAST(ROUND(D."B" + D."Iss" - D."Car" - D."Cls" - D."W", 2) AS DECIMAL(19,2)) AS "勾稽差额"
       FROM :d D
       LEFT JOIN "OITM" I ON I."ItemCode" = D."Mat"
      WHERE CASE WHEN IFNULL(:Scope, '') = '' THEN CASE WHEN ABS(D."W") >= 0.005 THEN 1 ELSE 0 END
@@ -30662,7 +31541,7 @@ BEGIN
 END
 
 @@
--- @stmt 成本报表 21_reports.sql #31
+-- @stmt 成本报表 21_reports.sql #32
 -- @needs @MTC_SALORDTYPE,@MTC_OMRV,@MTC_COST_IOTYPE,OINV.U_SalOrdType,ORIN.U_SalOrdType,ODLN.U_SalOrdType,ORDN.U_SalOrdType,PDN1.U_InitPrice,PDN1.U_IsPrice
 -- ---------------------------------------------------------------------
 -- R21 成本结转分录清单（用户 2026-11-05）：执行台在 B1 生成的日记账分录，过账和冲销情况。
@@ -30749,7 +31628,7 @@ BEGIN
 END
 
 @@
--- @stmt 成本报表 21_reports.sql #32
+-- @stmt 成本报表 21_reports.sql #33
 -- @needs @MTC_SALORDTYPE,@MTC_OMRV,@MTC_COST_IOTYPE,OINV.U_SalOrdType,ORIN.U_SalOrdType,ODLN.U_SalOrdType,ORDN.U_SalOrdType,PDN1.U_InitPrice,PDN1.U_IsPrice
 -- ---------------------------------------------------------------------
 -- 交货 / 销售退货行的单位成本（用户 2026-11-05，R23 也要用，从 reports/MTC_RPT_F_SALE_COST.sql 搬进部署包，两处保持一致）
@@ -30803,7 +31682,7 @@ BEGIN
 END
 
 @@
--- @stmt 成本报表 21_reports.sql #33
+-- @stmt 成本报表 21_reports.sql #34
 -- @needs @MTC_SALORDTYPE,@MTC_OMRV,@MTC_COST_IOTYPE,OINV.U_SalOrdType,ORIN.U_SalOrdType,ODLN.U_SalOrdType,ORDN.U_SalOrdType,PDN1.U_InitPrice,PDN1.U_IsPrice
 -- ---------------------------------------------------------------------
 -- 销售走势事件（用户 2026-11-05，R23 用）：业务端，直接读 B1 单据，和凭证、总账无关；不依赖发出商品结果表，所以历史月份也能算。
@@ -30917,7 +31796,7 @@ BEGIN
 END
 
 @@
--- @stmt 成本报表 21_reports.sql #34
+-- @stmt 成本报表 21_reports.sql #35
 -- @needs @MTC_SALORDTYPE,@MTC_OMRV,@MTC_COST_IOTYPE,OINV.U_SalOrdType,ORIN.U_SalOrdType,ODLN.U_SalOrdType,ORDN.U_SalOrdType,PDN1.U_InitPrice,PDN1.U_IsPrice
 -- ---------------------------------------------------------------------
 -- R22 产品生产成本走势：物料每个月的完工数量、单位成本和料工费委外构成（用户 2026-11-05）。
@@ -30949,7 +31828,9 @@ BEGIN
                  CASE WHEN :bs = '1' THEN O."CostSub" ELSE IFNULL(F."CarSub", 0) END AS "CostSub"
             FROM :runs U
             JOIN "MTC_CA_R_ORDER" O ON O."RunId" = U."RunId"
-            LEFT JOIN "MTC_CA_R_ORDER_MAT" F ON F."RunId" = O."RunId" AND F."OrderType" = O."OrderType" AND F."OrderEntry" = O."OrderEntry" AND F."ItemCode" = '#SUBFEE'
+            LEFT JOIN (SELECT "RunId", "OrderType", "OrderEntry", SUM("CarSub") AS "CarSub" FROM "MTC_CA_R_ORDER_MAT"   -- 本级委外 = 加工费 + 历史期 WW03 对齐调整（22_legacy_load.sql）
+                         WHERE "ItemCode" IN ('#SUBFEE', '#WW03ADJ') AND "RunId" IN (SELECT "RunId" FROM :runs) GROUP BY "RunId", "OrderType", "OrderEntry") F
+                   ON F."RunId" = O."RunId" AND F."OrderType" = O."OrderType" AND F."OrderEntry" = O."OrderEntry"
             LEFT JOIN "OITM" M ON M."ItemCode" = O."ItemCode"
             LEFT JOIN "OITB" G ON G."ItmsGrpCod" = M."ItmsGrpCod"
            WHERE (O."RecvQty" <> 0 OR O."CostAmt" <> 0)
@@ -30959,7 +31840,7 @@ BEGIN
     IF :STYPE = '1' THEN
         SELECT "Grp" AS "物料组", MAX("GrpName") AS "物料组名称", "ItemCode" AS "产品", MAX("ItemName") AS "名称",
                COUNT(DISTINCT "FcCode") AS "有完工月数", MIN("FcCode") AS "最早账期", MAX("FcCode") AS "最晚账期",
-               CAST(SUM("RecvQty") AS DECIMAL(19,6)) AS "完工数量", CAST(SUM("CostAmt") AS DECIMAL(19,2)) AS "完工成本",
+               CAST(SUM("RecvQty") AS DECIMAL(19,6)) AS "完工数量", CAST(ROUND(SUM("CostAmt"), 2) AS DECIMAL(19,2)) AS "完工成本",
                CAST(SUM("CostAmt") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·合计",
                CAST(SUM("CostMat") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·材料", CAST(SUM("CostLab") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·人工",
                CAST(SUM("CostMfg") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·制造", CAST(SUM("CostSub") / NULLIF(SUM("RecvQty"), 0) AS DECIMAL(19,6)) AS "单位成本·委外"
@@ -30971,11 +31852,11 @@ BEGIN
                    SUM("RecvQty") AS "Qty", SUM("CostMat") AS "Mat", SUM("CostLab") AS "Lab", SUM("CostMfg") AS "Mfg", SUM("CostSub") AS "Sub", SUM("CostAmt") AS "Amt"
               FROM :ord GROUP BY "FcCode", "Grp", "ItemCode";
         SELECT "FcCode" AS "账期", "Grp" AS "物料组", "GrpName" AS "物料组名称", "ItemCode" AS "产品", "ItemName" AS "名称",
-               CAST("Qty" AS DECIMAL(19,6)) AS "完工数量", CAST("Amt" AS DECIMAL(19,2)) AS "完工成本",
+               CAST("Qty" AS DECIMAL(19,6)) AS "完工数量", CAST(ROUND("Amt", 2) AS DECIMAL(19,2)) AS "完工成本",
                CAST("UC" AS DECIMAL(19,6)) AS "单位成本·合计",
                CAST("Mat" / NULLIF("Qty", 0) AS DECIMAL(19,6)) AS "单位成本·材料", CAST("Lab" / NULLIF("Qty", 0) AS DECIMAL(19,6)) AS "单位成本·人工",
                CAST("Mfg" / NULLIF("Qty", 0) AS DECIMAL(19,6)) AS "单位成本·制造", CAST("Sub" / NULLIF("Qty", 0) AS DECIMAL(19,6)) AS "单位成本·委外",
-               CAST(("UC" - "PrevUC") * 100 / NULLIF(ABS("PrevUC"), 0) AS DECIMAL(19,2)) AS "单位成本环比 %"
+               CAST(ROUND(("UC" - "PrevUC") * 100 / NULLIF(ABS("PrevUC"), 0), 2) AS DECIMAL(19,2)) AS "单位成本环比 %"
           FROM (SELECT A.*, A."Amt" / NULLIF(A."Qty", 0) AS "UC",
                        LAG(A."Amt" / NULLIF(A."Qty", 0)) OVER (PARTITION BY A."ItemCode" ORDER BY A."FcCode") AS "PrevUC"
                   FROM :m A)
@@ -30984,7 +31865,7 @@ BEGIN
 END
 
 @@
--- @stmt 成本报表 21_reports.sql #35
+-- @stmt 成本报表 21_reports.sql #36
 -- @needs @MTC_SALORDTYPE,@MTC_OMRV,@MTC_COST_IOTYPE,OINV.U_SalOrdType,ORIN.U_SalOrdType,ODLN.U_SalOrdType,ORDN.U_SalOrdType,PDN1.U_InitPrice,PDN1.U_IsPrice
 -- ---------------------------------------------------------------------
 -- R23 产品销售毛利走势：物料每个月的收入、成本、毛利，已开票 + 暂估（用户 2026-11-05）。
@@ -31044,9 +31925,9 @@ BEGIN
                COALESCE(H13."DocNum", H14."DocNum", H15."DocNum", H16."DocNum") AS "单号 Num", F."DocEntry" AS "单号 Entry", F."LineNum" AS "行号", F."DocDate" AS "日期",
                F."CardCode" AS "客户", F."CardName" AS "客户名称", F."CustType" AS "客户类型", F."SalType" AS "销售订单类型", F."IsSample" AS "样品",
                F."ItemCode" AS "物料", F."ItemName" AS "物料名称", F."Qty" AS "数量",
-               CAST(F."Rev" / NULLIF(F."Qty", 0) AS DECIMAL(19,6)) AS "销售单价", CAST(F."Rev" AS DECIMAL(19,2)) AS "收入",   -- 单价 = 金额 ÷ 数量（用户 2026-11-06），纯金额行没有数量时留空
-               CAST(CASE WHEN F."NoCost" = 1 THEN NULL ELSE F."Cost" / NULLIF(F."Qty", 0) END AS DECIMAL(19,6)) AS "成本单价", CAST(F."Cost" AS DECIMAL(19,2)) AS "成本",   -- 缺成本单价的行留空，不显示 0
-               CAST(F."Rev" - F."Cost" AS DECIMAL(19,2)) AS "毛利", F."SrcKey" AS "来源行",
+               CAST(F."Rev" / NULLIF(F."Qty", 0) AS DECIMAL(19,6)) AS "销售单价", CAST(ROUND(F."Rev", 2) AS DECIMAL(19,2)) AS "收入",   -- 单价 = 金额 ÷ 数量（用户 2026-11-06），纯金额行没有数量时留空
+               CAST(CASE WHEN F."NoCost" = 1 THEN NULL ELSE F."Cost" / NULLIF(F."Qty", 0) END AS DECIMAL(19,6)) AS "成本单价", CAST(ROUND(F."Cost", 2) AS DECIMAL(19,2)) AS "成本",   -- 缺成本单价的行留空，不显示 0
+               CAST(ROUND(F."Rev" - F."Cost", 2) AS DECIMAL(19,2)) AS "毛利", F."SrcKey" AS "来源行",
                CASE WHEN F."NoCost" = 1 THEN '缺成本单价' WHEN F."NoPrice" = 1 THEN '交货行金额为 0' WHEN F."Late" = 1 THEN '结账后补单' END AS "说明"
           FROM :f F
           LEFT JOIN "OINV" H13 ON F."ObjType" = '13' AND H13."DocEntry" = F."DocEntry"
@@ -31058,10 +31939,10 @@ BEGIN
         -- 分组键先在子查询里算好（HANA 不认 SELECT / GROUP BY 中带参数的 CASE 是同一表达式）
         SELECT F."KFc" AS "账期", F."KGrp" AS "物料组", MAX(F."KGrpName") AS "物料组名称", F."KIt" AS "物料", MAX(F."KName") AS "物料名称",
                CAST(SUM(F."QtyInv") AS DECIMAL(19,6)) AS "数量·已开票", CAST(SUM(F."QtyAcc") AS DECIMAL(19,6)) AS "数量·暂估", CAST(SUM(F."QtyInv" + F."QtyAcc") AS DECIMAL(19,6)) AS "数量·合计",
-               CAST(SUM(F."RevInv") AS DECIMAL(19,2)) AS "收入·已开票", CAST(SUM(F."RevAcc") AS DECIMAL(19,2)) AS "收入·暂估", CAST(SUM(F."Rev") AS DECIMAL(19,2)) AS "收入·合计",
-               CAST(SUM(F."CostInv") AS DECIMAL(19,2)) AS "成本·已开票", CAST(SUM(F."CostAcc") AS DECIMAL(19,2)) AS "成本·暂估", CAST(SUM(F."Cost") AS DECIMAL(19,2)) AS "成本·合计",
-               CAST(SUM(F."Rev") - SUM(F."Cost") AS DECIMAL(19,2)) AS "毛利",
-               CAST((SUM(F."Rev") - SUM(F."Cost")) * 100 / NULLIF(SUM(F."Rev"), 0) AS DECIMAL(19,2)) AS "毛利率 %",
+               CAST(ROUND(SUM(F."RevInv"), 2) AS DECIMAL(19,2)) AS "收入·已开票", CAST(ROUND(SUM(F."RevAcc"), 2) AS DECIMAL(19,2)) AS "收入·暂估", CAST(ROUND(SUM(F."Rev"), 2) AS DECIMAL(19,2)) AS "收入·合计",
+               CAST(ROUND(SUM(F."CostInv"), 2) AS DECIMAL(19,2)) AS "成本·已开票", CAST(ROUND(SUM(F."CostAcc"), 2) AS DECIMAL(19,2)) AS "成本·暂估", CAST(ROUND(SUM(F."Cost"), 2) AS DECIMAL(19,2)) AS "成本·合计",
+               CAST(ROUND(SUM(F."Rev") - SUM(F."Cost"), 2) AS DECIMAL(19,2)) AS "毛利",
+               CAST(ROUND((SUM(F."Rev") - SUM(F."Cost")) * 100 / NULLIF(SUM(F."Rev"), 0), 2) AS DECIMAL(19,2)) AS "毛利率 %",
                CAST(SUM(F."Rev") / NULLIF(SUM(F."QtyInv" + F."QtyAcc"), 0) AS DECIMAL(19,6)) AS "单位售价",
                CAST(SUM(F."Cost") / NULLIF(SUM(F."QtyInv" + F."QtyAcc"), 0) AS DECIMAL(19,6)) AS "单位成本",
                SUM(F."NoCost") AS "缺成本单价行数", SUM(F."NoPrice") AS "缺销售单价行数", SUM(F."Late") AS "结账后补单行数"
@@ -31094,12 +31975,16 @@ END
 --   R_ITEM               ← 期初 = 上期 H 运行期末四项（第一期取 0301 期初按本期比例拆）；入库 = 本期入库行；期末 = 0301 期末按本期比例拆；
 --                          出库四项倒挤（期初 + 入库 + 出库 = 期末）；旧框架期末 ≠ 期初 + 收发的差额记 TailAmt（R03“尾差结转”列）
 --   S_ITEM               ← U_COILV 该期层级 + OITM
---   S_ORDER / R_ORDER    ← 0321_OWOR_SUM（本期完工成本：1Material / 2ManExp 制造 / 3LabAmount 人工 / 4WWExp 委外）+ OWOR / @MTC_OWOR
+--   S_ORDER / R_ORDER    ← 0321_OWOR_SUM（本期完工成本：1Material / 3LabAmount 制造 / 2ManExp 人工 / 4WWExp 委外）+ OWOR / @MTC_OWOR
 --   R_ORDER_MAT          ← 期初 = 上期 H 运行（第一期取 0321_OWOR1 累计领料和上期 0322_OWOR_ZCP1 在产品）；本期领料 = 0321_OWOR1；
 --                          完工转出 = 1Material 按 0321_OWOR1_REG（各材料完工结转）的比例分到材料；委外加工费一行 '#SUBFEE'（旧框架当期全部转出）；
 --                          期末在产品倒挤（同旧 ZCP：累计领料 − 累计完工材料 − 关单差异）；截至期末已关闭的订单，剩余全部转关单差异
---   R_ALLOC / R_POOL     ← 0321_OWOR_SUM 的 2ManExp / 3LabAmount（旧框架没有费用池明细，一个虚拟池 LEGACY，没有工时）
+--   R_ALLOC / R_POOL     ← 0321_OWOR_SUM 的 3LabAmount 制造 / 2ManExp 人工（旧框架没有费用池明细，一个虚拟池 LEGACY，没有工时）
 --   R_JDT / R_JDT_SRC    ← 0801_TOOJDT / 0802_OJDTBASEDETAIL；0802 对不上分录的差额补一行来源 LEGACY（V06 来源 = 分录）
+--   PP05 对齐（用户 2026-11-24）：R02 生产类 10–40 的合计、本级人工、本级制造与本期已过账 PP05（没有过账取 0801）的差额（舍入差，几分到几元），
+--                          整笔放进完工成本最大的一张 10–40 订单：材料差记 R_ORDER_MAT '#PP05ADJ'，人工 / 制造差记费用池 PP05ADJ；核对 L09
+--   完工成本按入库口径（用户 2026-11-24）：本期无完工的订单不转出领料和委外加工费（留在在产品），有完工的订单完工成本 = 本期入库金额，
+--                          差额留在订单在产品；WW03 对齐同 PP05（合计、140802 加工费，差额放进完工成本最大的委外订单 '#WW03ADJ'）；核对 L02、L10
 -- 料工费比例：MTC_CA_P_LEGACY_RATIO（09_bootstrap.sql，与期初承接共用），每期按截至该期最近一个有完工的账期算；
 --   没有完工记录的物料（采购件等）全部记材料。所以历史期的料工费是按旧完工比例估算的，不是逐级算出来的构成。
 -- 不回填：发出商品（R_GOODS_*）、应付暂估（S_AP_MOVE / R_AP_ACCR）、计算前后校验（R_CHECK）、新旧比对，相关报表在历史期提示“无此数据”。
@@ -31113,7 +31998,13 @@ BEGIN
     DECLARE boot NVARCHAR(10); DECLARE prevFc NVARCHAR(10);
     DECLARE rid BIGINT; DECLARE prevRid BIGINT;
     DECLARE n0301 BIGINT; DECLARE nLine BIGINT; DECLARE nItem BIGINT; DECLARE nOrd BIGINT; DECLARE nMat BIGINT; DECLARE nJdt BIGINT;
-    DECLARE nTail BIGINT; DECLARE nCln BIGINT;
+    DECLARE nTail BIGINT; DECLARE nCln BIGINT; DECLARE nDup BIGINT;
+    DECLARE nPj BIGINT; DECLARE nOj BIGINT; DECLARE nAdj BIGINT; DECLARE tSrc NVARCHAR(20); DECLARE adjMsg NVARCHAR(500) := '';
+    DECLARE tDr DECIMAL(19,6); DECLARE tLab DECIMAL(19,6); DECLARE tMfg DECIMAL(19,6);
+    DECLARE sA DECIMAL(19,6); DECLARE sL DECIMAL(19,6); DECLARE sF DECIMAL(19,6);
+    DECLARE dA DECIMAL(19,6); DECLARE dL DECIMAL(19,6); DECLARE dF DECIMAL(19,6);
+    DECLARE adjOT NVARCHAR(20); DECLARE adjOE INTEGER; DECLARE adjNum NVARCHAR(30);
+    DECLARE nFixA BIGINT; DECLARE nFixC BIGINT; DECLARE wwT NVARCHAR(200); DECLARE tFee DECIMAL(19,6); DECLARE sS DECIMAL(19,6); DECLARE dS DECIMAL(19,6);
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
@@ -31287,14 +32178,38 @@ BEGIN
 
     -- ---------------- 订单 ----------------
     -- 本期完工成本（旧 0402 写的 0321_OWOR_SUM；完工材料 = Amount − 制造 − 人工 − 委外，使四项合计 = 旧 Amount）
-    osum = SELECT IFNULL("DocType", '202') AS "OT", TO_INTEGER("WorEntry") AS "OE", MAX("WorType") AS "WT", MAX("ItemCode") AS "Item",
+    osum0 = SELECT IFNULL("DocType", '202') AS "OT", TO_INTEGER("WorEntry") AS "OE", MAX("WorType") AS "WT", MAX("ItemCode") AS "Item",
                   MAX("iLevel") AS "Lv", SUM(IFNULL("IgnQty", 0)) AS "Rq", SUM(IFNULL("Amount", 0)) AS "A",
-                  SUM(IFNULL("2ManExp", 0)) AS "F", SUM(IFNULL("3LabAmount", 0)) AS "L", SUM(IFNULL("4WWExp", 0)) AS "S"
+                  SUM(IFNULL("3LabAmount", 0)) AS "F", SUM(IFNULL("2ManExp", 0)) AS "L", SUM(IFNULL("4WWExp", 0)) AS "S"   -- 3LabAmount = 制造、2ManExp = 人工（字段名与内容相反，用户 2026-11-23）
              FROM "MTC_COST_0321_OWOR_SUM"
             WHERE "FcCode" = :FcCode AND TO_NVARCHAR("WorEntry") LIKE_REGEXPR '^[0-9]+$'
             GROUP BY IFNULL("DocType", '202'), TO_INTEGER("WorEntry")
            HAVING SUM(ABS(IFNULL("IgnQty", 0))) + SUM(ABS(IFNULL("Amount", 0))) + SUM(ABS(IFNULL("2ManExp", 0)))
                   + SUM(ABS(IFNULL("3LabAmount", 0))) + SUM(ABS(IFNULL("4WWExp", 0))) <> 0;
+    -- 旧框架缺陷 #28（用户 2026-11-23 选定：回填时剔除）：0401 第 3–5 级只按 WorEntry 汇总费用，同号的另一类订单（202 / MTC_OWOR）
+    -- 在 0321_OWOR2 的制造、人工被重复计入。本期没有完工（IgnQty = 0）的订单，这笔费用没有入库、不影响库存，
+    -- 回填时制造 / 人工改回订单自己在 0321_OWOR2 的分摊额（按 DocType + WorEntry），完工成本同额减少；
+    -- 有完工的订单重复费用已进了入库成本，照原样保留（已知差异，C17 可查）。委外加工费、材料不动。核对 L02 按同一规则扣除。
+    own = SELECT IFNULL("DocType", '202') AS "OT", TO_INTEGER("WorEntry") AS "OE",
+                 -SUM(CASE WHEN "CostCode" = '30' THEN IFNULL("Amount", 0) ELSE 0 END) AS "F",
+                 -SUM(CASE WHEN "CostCode" = '40' THEN IFNULL("Amount", 0) ELSE 0 END) AS "L"
+            FROM "MTC_COST_0321_OWOR2"
+           WHERE "FcCode" = :FcCode AND TO_NVARCHAR("WorEntry") LIKE_REGEXPR '^[0-9]+$'
+           GROUP BY IFNULL("DocType", '202'), TO_INTEGER("WorEntry");
+    dup = SELECT S."OT", S."OE", S."F" - IFNULL(W."F", 0) AS "DF", S."L" - IFNULL(W."L", 0) AS "DL"
+            FROM :osum0 S
+            LEFT JOIN :own W ON W."OT" = S."OT" AND W."OE" = S."OE"
+           WHERE S."Rq" = 0
+             AND (ABS(S."F" - IFNULL(W."F", 0)) >= 0.01 OR ABS(S."L" - IFNULL(W."L", 0)) >= 0.01)
+             AND EXISTS (SELECT 1 FROM :own X WHERE X."OE" = S."OE" AND X."OT" <> S."OT");
+    SELECT COUNT(*) INTO nDup FROM :dup;
+    osum = SELECT S."OT", S."OE", S."WT", S."Item", S."Lv", S."Rq",
+                  S."A" - IFNULL(D."DF", 0) - IFNULL(D."DL", 0) AS "A",
+                  S."F" - IFNULL(D."DF", 0) AS "F", S."L" - IFNULL(D."DL", 0) AS "L", S."S"
+             FROM :osum0 S
+             LEFT JOIN :dup D ON D."OT" = S."OT" AND D."OE" = S."OE"
+            WHERE S."Rq" <> 0 OR ABS(S."A" - IFNULL(D."DF", 0) - IFNULL(D."DL", 0)) >= 0.005 OR ABS(S."F" - IFNULL(D."DF", 0)) >= 0.005
+               OR ABS(S."L" - IFNULL(D."DL", 0)) >= 0.005 OR S."S" <> 0;
     -- 本期领料（0321_OWOR1 出库为负，取反为正；生产退料为负）
     iss = SELECT IFNULL("DocType", '202') AS "OT", TO_INTEGER("WorEntry") AS "OE", "ItemCode",
                  -SUM(IFNULL("IgeQty", 0)) AS "Q", -SUM(IFNULL("Amount", 0)) AS "A"
@@ -31331,6 +32246,7 @@ BEGIN
             FROM "MTC_CA_R_ORDER_MAT" M
             JOIN "MTC_CA_R_ORDER" O ON O."RunId" = M."RunId" AND O."OrderType" = M."OrderType" AND O."OrderEntry" = M."OrderEntry"
            WHERE M."RunId" = :prevRid AND O."ClosedInFc" = 'N'
+             AND M."ItemCode" NOT IN ('#PP05ADJ', '#WW03ADJ')   -- 凭证对齐调整行投入 = 结转、在产品为 0，不带到下期（否则同一订单下期再放调整时主键重复）
           UNION ALL
           SELECT X."OT", X."OE", X."ItemCode", CAST(X."Q" AS DECIMAL(19,6)),
                  CAST(X."IA" - ROUND(X."IA" * IFNULL(R."RMfg", 0), 2) - ROUND(X."IA" * IFNULL(R."RLab", 0), 2) - ROUND(X."IA" * IFNULL(R."RSub", 0), 2) AS DECIMAL(19,6)),
@@ -31344,6 +32260,28 @@ BEGIN
              AND (ABS(X."IA" - X."CA") >= 0.005
                   OR EXISTS (SELECT 1 FROM :osum S WHERE S."OT" = X."OT" AND S."OE" = X."OE")
                   OR EXISTS (SELECT 1 FROM :iss S WHERE S."OT" = X."OT" AND S."OE" = X."OE"));
+
+    -- 完工成本按入库 / 凭证口径修正（用户 2026-11-24，diag_legacy_order_issue.sql）：
+    --   A 本期没有完工（完工数量合计 0）：完工成本只留本级分摊，领料和委外加工费不转出，留在在产品（旧 0402 对这类订单也算了完工材料，
+    --     委外订单的加工费也当期转出，但都没有入库、不在 PP05 / WW03 凭证里）
+    --   C 本期有完工：完工成本 = 本期入库金额（R_LINE I03 / I07 / I08 / I09 / I90 挂该订单的行，= 凭证借方口径），旧 0402 算的完工成本与入库单价
+    --     不一致时（返工单取上次运行的单价、个别包装单等），差额留在这张订单的在产品里
+    --   实现：材料结转 = A − 制造 − 人工 − 委外（m3），所以 A 取“入库金额 − 期初委外加工费在产品”，委外加工费照旧全部结转
+    rcp = SELECT "OrderType" AS "OT", "OrderEntry" AS "OE", SUM("Amount") AS "Amt"
+            FROM "MTC_CA_R_LINE"
+           WHERE "RunId" = :rid AND "TransCode" IN ('I03', 'I07', 'I08', 'I09', 'I90') AND "OrderEntry" IS NOT NULL
+           GROUP BY "OrderType", "OrderEntry";
+    sub0 = SELECT "OT", "OE", SUM("IM" + "IFg" + "IL" + "ISb" - "CM" - "CF" - "CL" - "CS") AS "W"
+             FROM :opn WHERE "ItemCode" = '#SUBFEE' GROUP BY "OT", "OE";
+    osumA = SELECT S."OT", S."OE", S."WT", S."Item", S."Lv", S."Rq", S."F", S."L", S."S",
+                   CASE WHEN S."Rq" = 0 THEN S."F" + S."L" + S."S" ELSE IFNULL(R."Amt", 0) - IFNULL(W."W", 0) END AS "A",
+                   S."A" AS "A0"
+              FROM :osum S
+              LEFT JOIN :rcp R ON R."OT" = S."OT" AND R."OE" = S."OE"
+              LEFT JOIN :sub0 W ON W."OT" = S."OT" AND W."OE" = S."OE";
+    SELECT COUNT(*) INTO nFixA FROM :osumA WHERE "Rq" = 0 AND ABS("A0" - "A") >= 0.005;
+    SELECT COUNT(*) INTO nFixC FROM :osumA X LEFT JOIN :sub0 W ON W."OT" = X."OT" AND W."OE" = X."OE"
+     WHERE X."Rq" <> 0 AND ABS(X."A0" - X."A" - IFNULL(W."W", 0)) >= 0.005;
 
     -- 订单范围：本期有完工成本、领料、期初在产品的订单
     okey = SELECT "OT", "OE" FROM :osum UNION SELECT "OT", "OE" FROM :iss UNION SELECT "OT", "OE" FROM :opn UNION SELECT "OT", "OE" FROM :reg;
@@ -31388,7 +32326,7 @@ BEGIN
          UNION SELECT "OT", "OE", "ItemCode" FROM :iss
          UNION SELECT "OT", "OE", "ItemCode" FROM :reg
          UNION SELECT "OT", "OE", '#SUBFEE' FROM :osum WHERE "S" <> 0
-         UNION SELECT S."OT", S."OE", '#LEGACY' FROM :osum S
+         UNION SELECT S."OT", S."OE", '#LEGACY' FROM :osumA S
                 WHERE S."A" - S."F" - S."L" - S."S" <> 0
                   AND NOT EXISTS (SELECT 1 FROM :opn X WHERE X."OT" = S."OT" AND X."OE" = S."OE" AND X."ItemCode" <> '#SUBFEE')
                   AND NOT EXISTS (SELECT 1 FROM :iss X WHERE X."OT" = S."OT" AND X."OE" = S."OE")
@@ -31419,13 +32357,14 @@ BEGIN
     ow = SELECT "OT", "OE", SUM("W") AS "WT", SUM("AM" + "AF" + "AL" + "ASb") AS "AT", COUNT(*) AS "Cnt"
            FROM :m2 WHERE "ItemCode" <> '#SUBFEE' GROUP BY "OT", "OE";
     m3 = SELECT M.*,
-                CASE WHEN M."ItemCode" = '#SUBFEE' THEN M."AM" + M."AF" + M."AL" + M."ASb"   -- 委外加工费当期全部转出（旧框架口径）
+                CASE WHEN M."ItemCode" = '#SUBFEE' AND IFNULL(S."Rq", 0) = 0 THEN 0                 -- 本期没有完工：加工费留在在产品（A）
+                     WHEN M."ItemCode" = '#SUBFEE' THEN M."AM" + M."AF" + M."AL" + M."ASb"   -- 有完工：委外加工费全部转出（旧框架口径）
                      ELSE (IFNULL(S."A", 0) - IFNULL(S."F", 0) - IFNULL(S."L", 0) - IFNULL(S."S", 0))
                           * CASE WHEN W."WT" <> 0 THEN M."W" / W."WT"
                                  WHEN W."AT" <> 0 THEN (M."AM" + M."AF" + M."AL" + M."ASb") / W."AT"
                                  ELSE 1.0 / W."Cnt" END END AS "CT"
            FROM :m2 M
-           LEFT JOIN :osum S ON S."OT" = M."OT" AND S."OE" = M."OE"
+           LEFT JOIN :osumA S ON S."OT" = M."OT" AND S."OE" = M."OE"
            LEFT JOIN :ow W ON W."OT" = M."OT" AND W."OE" = M."OE";
     -- 结转四项按本行可结转的构成拆（可结转为 0 时按材料比例），截至期末已关闭的订单剩余全部转关单差异，其余留作期末在产品
     m4 = SELECT M.*,
@@ -31456,7 +32395,7 @@ BEGIN
       FROM :m4 M;
     nMat := ::ROWCOUNT;
 
-    -- 订单：完工成本四项 = 各材料结转 + 本级分摊（制造 2ManExp、人工 3LabAmount）；在产品、关单差异 = 订单 × 材料合计
+    -- 订单：完工成本四项 = 各材料结转 + 本级分摊（制造 3LabAmount、人工 2ManExp）；在产品、关单差异 = 订单 × 材料合计
     INSERT INTO "MTC_CA_R_ORDER" ("FcCode", "RunType", "Scenario", "RunId", "OrderType", "OrderEntry", "WorType", "ItemCode", "iLevel",
         "PlannedQty", "PrevRecvQty", "RecvQty", "Ratio", "ClosedInFc", "AllocMfg", "AllocLab",
         "CostMat", "CostMfg", "CostLab", "CostSub", "CostAmt", "UnitCost", "WipAmt", "CloseDifAmt")
@@ -31486,9 +32425,146 @@ BEGIN
       FROM (SELECT "OT", "OE", "Rq", 'MFG' AS "Elem", "F" AS "Amt" FROM :osum WHERE "F" <> 0
             UNION ALL
             SELECT "OT", "OE", "Rq", 'LAB', "L" FROM :osum WHERE "L" <> 0) X;
+
+    -- ---------------- PP05 对齐（用户 2026-11-24：历史期 R02 生产类 10–40 的合计和本级料工费要与 PP05 凭证一分不差） ----------------
+    -- 旧 PP05 借方 = 0302 生产入库（逐行舍入），贷 500102 / 500103 = 0311 归集全额，500101 倒挤；R02 取订单（0321_OWOR_SUM，逐单舍入），
+    -- 两边差几分到几元（2026-07 / 08 实测）。目标取本期已过账的 PP05（OJDT，含冲销和重做），没有过账的取旧表 0801；
+    -- 旧表 0801 没有这一期 PP05 的（2024-12 首期）不对齐（用户 2026-11-24）；
+    -- 差额（目标 − R02 范围订单合计）整笔放进本期完工成本最大的一张 10–40 订单（用户选定）：
+    --   合计 dA、本级人工 dL、本级制造 dF 加到该订单，本级材料差 dA − dL − dF 记一行 '#PP05ADJ'（本期投入 = 完工转出，在产品不变），
+    --   dL / dF 记费用池 'PP05ADJ'（R06 / R15 单独一行）。订单范围同 R02 生产类：R_ORDER.WorType 10–40，完工数量或完工成本不为 0。
+    --   PP05 没有委外科目，订单上的本级委外在凭证里含在材料中：R02 本级材料 + 本级委外 = 贷 500101。
+    SELECT COUNT(*) INTO nPj FROM "OJDT" J JOIN "JDT1" L ON L."TransId" = J."TransId"
+     WHERE J."TransCode" = 'PP05' AND J."RefDate" >= :d0 AND J."RefDate" < ADD_DAYS(:d1, 1);
+    SELECT COUNT(*) INTO nOj FROM "MTC_COST_0801_TOOJDT" WHERE "FcCode" = :FcCode AND "TransCode" = 'PP05';
+    -- 旧框架没有生成这一期的 PP05 底稿（如 2024-12 首期，凭证不是旧框架做的）：不对齐，用户 2026-11-24
+    IF :nOj = 0 THEN
+        IF :nPj > 0 THEN adjMsg := :adjMsg || '；PP05 不对齐：旧表 0801 没有这一期的 PP05（已过账凭证不是旧框架生成的）'; END IF;
+    ELSEIF :nPj > 0 THEN
+        tSrc := '已过账 PP05';
+        SELECT IFNULL(SUM(CASE WHEN L."Account" NOT LIKE '5001%' THEN IFNULL(L."Debit", 0) - IFNULL(L."Credit", 0) ELSE 0 END), 0),
+               IFNULL(SUM(CASE WHEN L."Account" = '500102' THEN IFNULL(L."Credit", 0) - IFNULL(L."Debit", 0) ELSE 0 END), 0),
+               IFNULL(SUM(CASE WHEN L."Account" = '500103' THEN IFNULL(L."Credit", 0) - IFNULL(L."Debit", 0) ELSE 0 END), 0)
+          INTO tDr, tLab, tMfg
+          FROM "OJDT" J JOIN "JDT1" L ON L."TransId" = J."TransId"
+         WHERE J."TransCode" = 'PP05' AND J."RefDate" >= :d0 AND J."RefDate" < ADD_DAYS(:d1, 1);
+    ELSEIF :nOj > 0 THEN
+        tSrc := '旧表 0801 PP05';
+        SELECT IFNULL(SUM(CASE WHEN "AcctCode" NOT LIKE '5001%' THEN IFNULL("Debit", 0) - IFNULL("Credit", 0) ELSE 0 END), 0),
+               IFNULL(SUM(CASE WHEN "AcctCode" = '500102' THEN IFNULL("Credit", 0) - IFNULL("Debit", 0) ELSE 0 END), 0),
+               IFNULL(SUM(CASE WHEN "AcctCode" = '500103' THEN IFNULL("Credit", 0) - IFNULL("Debit", 0) ELSE 0 END), 0)
+          INTO tDr, tLab, tMfg
+          FROM "MTC_COST_0801_TOOJDT" WHERE "FcCode" = :FcCode AND "TransCode" = 'PP05';
+    END IF;
+    IF :tSrc IS NOT NULL THEN
+        -- 逐单舍入到分再合计（同 R02 逐行显示），差额是整分，加到一张订单后 R02 各行之和正好等于凭证（用户 2026-11-24：2026-08 差 0.01）
+        SELECT IFNULL(SUM(ROUND("CostAmt", 2)), 0), IFNULL(SUM(ROUND("AllocLab", 2)), 0), IFNULL(SUM(ROUND("AllocMfg", 2)), 0) INTO sA, sL, sF
+          FROM "MTC_CA_R_ORDER"
+         WHERE "RunId" = :rid AND "WorType" IN ('10', '20', '30', '40') AND ("RecvQty" <> 0 OR "CostAmt" <> 0);
+        dA := ROUND(:tDr - :sA, 2); dL := ROUND(:tLab - :sL, 2); dF := ROUND(:tMfg - :sF, 2);   -- 整分：调整后逐单舍入之和正好等于目标
+        SELECT COUNT(*) INTO nAdj FROM "MTC_CA_R_ORDER"
+         WHERE "RunId" = :rid AND "WorType" IN ('10', '20', '30', '40') AND "RecvQty" <> 0;
+        IF (:dA <> 0 OR :dL <> 0 OR :dF <> 0) AND :nAdj = 0 THEN
+            adjMsg := :adjMsg || '；PP05 对齐：本期没有完工的 10–40 订单，差额没有放（合计 ' || TO_NVARCHAR(ROUND(:dA, 2)) || '）';
+        ELSEIF :dA <> 0 OR :dL <> 0 OR :dF <> 0 THEN
+            SELECT "OrderType", "OrderEntry" INTO adjOT, adjOE
+              FROM (SELECT "OrderType", "OrderEntry" FROM "MTC_CA_R_ORDER"
+                     WHERE "RunId" = :rid AND "WorType" IN ('10', '20', '30', '40') AND "RecvQty" <> 0
+                     ORDER BY "CostAmt" DESC, "OrderType", "OrderEntry" LIMIT 1);
+            SELECT MAX("OrderNum") INTO adjNum FROM "MTC_CA_S_ORDER" WHERE "RunId" = :rid AND "OrderType" = :adjOT AND "OrderEntry" = :adjOE;
+            UPDATE "MTC_CA_R_ORDER"
+               SET "AllocLab" = "AllocLab" + :dL, "AllocMfg" = "AllocMfg" + :dF,
+                   "CostLab" = "CostLab" + :dL, "CostMfg" = "CostMfg" + :dF, "CostMat" = "CostMat" + (:dA - :dL - :dF),
+                   "CostAmt" = "CostAmt" + :dA, "UnitCost" = ("CostAmt" + :dA) / "RecvQty"
+             WHERE "RunId" = :rid AND "OrderType" = :adjOT AND "OrderEntry" = :adjOE;
+            INSERT INTO "MTC_CA_R_ORDER_MAT" ("FcCode", "RunType", "Scenario", "RunId", "OrderType", "OrderEntry", "ItemCode",
+                "OpenIssQty", "OpenIssMat", "OpenIssMfg", "OpenIssLab", "OpenIssSub", "OpenCarMat", "OpenCarMfg", "OpenCarLab", "OpenCarSub",
+                "IssQty", "IssMat", "IssMfg", "IssLab", "IssSub", "Ratio", "CarMat", "CarMfg", "CarLab", "CarSub",
+                "WipMat", "WipMfg", "WipLab", "WipSub", "ClsMat", "ClsMfg", "ClsLab", "ClsSub")
+            VALUES (:FcCode, 'H', 'LEGACY', :rid, :adjOT, :adjOE, '#PP05ADJ',
+                    0, 0, 0, 0, 0, 0, 0, 0, 0,
+                    0, :dA - :dL - :dF, 0, 0, 0, CASE WHEN :dA - :dL - :dF <> 0 THEN 1 END, :dA - :dL - :dF, 0, 0, 0,
+                    0, 0, 0, 0, 0, 0, 0, 0);
+            INSERT INTO "MTC_CA_R_ALLOC" ("FcCode", "RunType", "Scenario", "RunId", "PoolCode", "Elem", "OrderType", "OrderEntry",
+                                          "Hours", "RecvQty", "Weight", "Ratio", "Amount")
+            SELECT :FcCode, 'H', 'LEGACY', :rid, 'PP05ADJ', X."Elem", :adjOT, :adjOE, NULL, O."RecvQty", NULL, 1, X."Amt"
+              FROM (SELECT 'MFG' AS "Elem", :dF AS "Amt" FROM DUMMY UNION ALL SELECT 'LAB', :dL FROM DUMMY) X
+              JOIN "MTC_CA_R_ORDER" O ON O."RunId" = :rid AND O."OrderType" = :adjOT AND O."OrderEntry" = :adjOE
+             WHERE X."Amt" <> 0;
+            adjMsg := :adjMsg || '；PP05 对齐（目标取' || :tSrc || '）：订单 ' || IFNULL(:adjNum, TO_NVARCHAR(:adjOE)) || '（' || :adjOT || '）'
+                      || '合计 ' || TO_NVARCHAR(ROUND(:dA, 2)) || '、本级材料 ' || TO_NVARCHAR(ROUND(:dA - :dL - :dF, 2))
+                      || '、人工 ' || TO_NVARCHAR(ROUND(:dL, 2)) || '、制造 ' || TO_NVARCHAR(ROUND(:dF, 2))
+                      || CASE WHEN ABS(:dA) >= 1000 OR ABS(:dL) >= 1000 OR ABS(:dF) >= 1000 THEN '（差额较大，见 diag_pp05_vs_r02.sql）' ELSE '' END;
+        END IF;
+    END IF;
+
+    -- ---------------- WW03 对齐（用户 2026-11-24：委外订单同 PP05，合计、加工费与 WW03 凭证一分不差） ----------------
+    -- 旧 0801 的 WW03 贷 140802 取当月总账 140802 发生额、140801 倒挤，不按订单加工费，所以材料 / 加工费每月互相有差。
+    -- 目标取本期已过账 WW03（借 非 1408 科目 = 合计，贷 140802 = 加工费），没有过账的取旧表 0801；委外订单 = 参数 WW_WORTYPES（默认 50）。
+    -- 差额放进本期完工成本最大的一张委外订单：一行 '#WW03ADJ'（材料差记 IssMat = CarMat，加工费差记 IssSub = CarSub，本期投入 = 完工转出，在产品不变）；
+    -- R02 的本级分摊·委外 = '#SUBFEE' + '#WW03ADJ' 的 CarSub。
+    wwT := IFNULL("MTC_CA_F_PARAM"('WW_WORTYPES', :FcCode), ',50,');
+    tSrc := NULL; tDr := 0; tFee := 0;
+    SELECT COUNT(*) INTO nPj FROM "OJDT" J JOIN "JDT1" L ON L."TransId" = J."TransId"
+     WHERE J."TransCode" = 'WW03' AND J."RefDate" >= :d0 AND J."RefDate" < ADD_DAYS(:d1, 1);
+    SELECT COUNT(*) INTO nOj FROM "MTC_COST_0801_TOOJDT" WHERE "FcCode" = :FcCode AND "TransCode" = 'WW03';
+    -- 旧框架没有生成这一期的 WW03 底稿（如 2024-12 首期，凭证不是旧框架做的）：不对齐，用户 2026-11-24
+    IF :nOj = 0 THEN
+        IF :nPj > 0 THEN adjMsg := :adjMsg || '；WW03 不对齐：旧表 0801 没有这一期的 WW03（已过账凭证不是旧框架生成的）'; END IF;
+    ELSEIF :nPj > 0 THEN
+        tSrc := '已过账 WW03';
+        SELECT IFNULL(SUM(CASE WHEN L."Account" NOT LIKE '1408%' THEN IFNULL(L."Debit", 0) - IFNULL(L."Credit", 0) ELSE 0 END), 0),
+               IFNULL(SUM(CASE WHEN L."Account" = '140802' THEN IFNULL(L."Credit", 0) - IFNULL(L."Debit", 0) ELSE 0 END), 0)
+          INTO tDr, tFee
+          FROM "OJDT" J JOIN "JDT1" L ON L."TransId" = J."TransId"
+         WHERE J."TransCode" = 'WW03' AND J."RefDate" >= :d0 AND J."RefDate" < ADD_DAYS(:d1, 1);
+    ELSEIF :nOj > 0 THEN
+        tSrc := '旧表 0801 WW03';
+        SELECT IFNULL(SUM(CASE WHEN "AcctCode" NOT LIKE '1408%' THEN IFNULL("Debit", 0) - IFNULL("Credit", 0) ELSE 0 END), 0),
+               IFNULL(SUM(CASE WHEN "AcctCode" = '140802' THEN IFNULL("Credit", 0) - IFNULL("Debit", 0) ELSE 0 END), 0)
+          INTO tDr, tFee
+          FROM "MTC_COST_0801_TOOJDT" WHERE "FcCode" = :FcCode AND "TransCode" = 'WW03';
+    END IF;
+    IF :tSrc IS NOT NULL THEN
+        SELECT IFNULL(SUM(ROUND(O."CostAmt", 2)), 0), IFNULL(SUM(ROUND(IFNULL(F."CarSub", 0), 2)), 0) INTO sA, sS   -- 逐单舍入，同 PP05
+          FROM "MTC_CA_R_ORDER" O
+          LEFT JOIN "MTC_CA_R_ORDER_MAT" F ON F."RunId" = O."RunId" AND F."OrderType" = O."OrderType" AND F."OrderEntry" = O."OrderEntry"
+                                         AND F."ItemCode" = '#SUBFEE'
+         WHERE O."RunId" = :rid AND LOCATE(:wwT, ',' || IFNULL(O."WorType", '') || ',') > 0 AND (O."RecvQty" <> 0 OR O."CostAmt" <> 0);
+        dA := ROUND(:tDr - :sA, 2); dS := ROUND(:tFee - :sS, 2);
+        SELECT COUNT(*) INTO nAdj FROM "MTC_CA_R_ORDER"
+         WHERE "RunId" = :rid AND LOCATE(:wwT, ',' || IFNULL("WorType", '') || ',') > 0 AND "RecvQty" <> 0;
+        IF (:dA <> 0 OR :dS <> 0) AND :nAdj = 0 THEN
+            adjMsg := :adjMsg || '；WW03 对齐：本期没有完工的委外订单，差额没有放（合计 ' || TO_NVARCHAR(ROUND(:dA, 2)) || '）';
+        ELSEIF :dA <> 0 OR :dS <> 0 THEN
+            SELECT "OrderType", "OrderEntry" INTO adjOT, adjOE
+              FROM (SELECT "OrderType", "OrderEntry" FROM "MTC_CA_R_ORDER"
+                     WHERE "RunId" = :rid AND LOCATE(:wwT, ',' || IFNULL("WorType", '') || ',') > 0 AND "RecvQty" <> 0
+                     ORDER BY "CostAmt" DESC, "OrderType", "OrderEntry" LIMIT 1);
+            SELECT MAX("OrderNum") INTO adjNum FROM "MTC_CA_S_ORDER" WHERE "RunId" = :rid AND "OrderType" = :adjOT AND "OrderEntry" = :adjOE;
+            UPDATE "MTC_CA_R_ORDER"
+               SET "CostSub" = "CostSub" + :dS, "CostMat" = "CostMat" + (:dA - :dS),
+                   "CostAmt" = "CostAmt" + :dA, "UnitCost" = ("CostAmt" + :dA) / "RecvQty"
+             WHERE "RunId" = :rid AND "OrderType" = :adjOT AND "OrderEntry" = :adjOE;
+            INSERT INTO "MTC_CA_R_ORDER_MAT" ("FcCode", "RunType", "Scenario", "RunId", "OrderType", "OrderEntry", "ItemCode",
+                "OpenIssQty", "OpenIssMat", "OpenIssMfg", "OpenIssLab", "OpenIssSub", "OpenCarMat", "OpenCarMfg", "OpenCarLab", "OpenCarSub",
+                "IssQty", "IssMat", "IssMfg", "IssLab", "IssSub", "Ratio", "CarMat", "CarMfg", "CarLab", "CarSub",
+                "WipMat", "WipMfg", "WipLab", "WipSub", "ClsMat", "ClsMfg", "ClsLab", "ClsSub")
+            VALUES (:FcCode, 'H', 'LEGACY', :rid, :adjOT, :adjOE, '#WW03ADJ',
+                    0, 0, 0, 0, 0, 0, 0, 0, 0,
+                    0, :dA - :dS, 0, 0, :dS, 1, :dA - :dS, 0, 0, :dS,
+                    0, 0, 0, 0, 0, 0, 0, 0);
+            adjMsg := :adjMsg || '；WW03 对齐（目标取' || :tSrc || '）：订单 ' || IFNULL(:adjNum, TO_NVARCHAR(:adjOE)) || '（' || :adjOT || '）'
+                      || '合计 ' || TO_NVARCHAR(ROUND(:dA, 2)) || '、材料 ' || TO_NVARCHAR(ROUND(:dA - :dS, 2)) || '、加工费 ' || TO_NVARCHAR(ROUND(:dS, 2));
+        END IF;
+    END IF;
+    IF :nFixA > 0 OR :nFixC > 0 THEN
+        adjMsg := '；完工成本按入库修正：本期无完工 ' || :nFixA || ' 张、完工 ≠ 入库 ' || :nFixC || ' 张（diag_legacy_order_issue.sql）' || :adjMsg;
+    END IF;
+
     INSERT INTO "MTC_CA_R_POOL" ("FcCode", "RunType", "Scenario", "RunId", "PoolCode", "Elem", "Src", "Amount")
-    SELECT :FcCode, 'H', 'LEGACY', :rid, 'LEGACY', "Elem", 'LEGACY', SUM("Amount")
-      FROM "MTC_CA_R_ALLOC" WHERE "RunId" = :rid GROUP BY "Elem";
+    SELECT :FcCode, 'H', 'LEGACY', :rid, "PoolCode", "Elem", "PoolCode", SUM("Amount")
+      FROM "MTC_CA_R_ALLOC" WHERE "RunId" = :rid GROUP BY "PoolCode", "Elem";
 
     -- ---------------- 凭证底稿：0801 / 0802 ----------------
     INSERT INTO "MTC_CA_R_JDT" ("FcCode", "RunType", "Scenario", "RunId", "TransCode", "LineNo", "TransName", "RefDate",
@@ -31530,7 +32606,9 @@ BEGIN
       FROM "MTC_CA_RUN" WHERE "RunId" = :rid;
     oMsg := :FcCode || ' 回填完成：单据行 ' || :nLine || '，物料 ' || :nItem || '，订单 ' || :nOrd || '，凭证分录 ' || :nJdt
             || CASE WHEN :prevRid IS NULL THEN '；期初取自旧框架 ' || IFNULL(:prevFc, '（无上期）') ELSE '；期初取自上期历史运行 #' || :prevRid END
-            || CASE WHEN :nTail > 0 THEN '；' || :nTail || ' 个物料旧框架期末 ≠ 期初 + 收发，差额记尾差（见 22_legacy_verify.sql L07）' ELSE '' END;
+            || CASE WHEN :nTail > 0 THEN '；' || :nTail || ' 个物料旧框架期末 ≠ 期初 + 收发，差额记尾差（见 22_legacy_verify.sql L07）' ELSE '' END
+            || CASE WHEN :nDup > 0 THEN '；' || :nDup || ' 张本期无完工的订单剔除了旧框架重复计入的同号订单制造 / 人工（#28，见 L02）' ELSE '' END
+            || :adjMsg;
     UPDATE "MTC_CA_RUN" SET "Status" = 'OK', "EndTime" = CURRENT_TIMESTAMP, "Msg" = LEFT(:oMsg, 2000) WHERE "RunId" = :rid;
     -- 只留这一期最后一次回填的明细（同运行键 FcCode × H × LEGACY 的其他运行）
     CALL "MTC_CA_P_RUN_CLEAN"(:rid, 'OK', nCln);

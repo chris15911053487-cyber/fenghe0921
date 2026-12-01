@@ -1,6 +1,6 @@
 -- =====================================================================
 -- 新成本框架 第 3 期：凭证、发出商品、应付暂估的结果表与配置（设计稿 3.5、4.5、4.6，清单 S12、S15）
--- 凭证先逐条来源写 R_JDT_SRC（金额带符号：正 = 借方效果，负 = 贷方效果；记在哪一方看 Side），再按 凭证代码 × 方向 × 科目 × 成本中心 × 项目 × 供应商
+-- 凭证先逐条来源写 R_JDT_SRC（金额带符号：正 = 借方效果，负 = 贷方效果；记在哪一方看 Side），再按 凭证代码 × 方向 × 科目 × 成本中心 × 项目 × 供应商 × 客户 × 外币
 -- 汇总成 R_JDT。方向由每条规则固定（同旧 0801），金额为负时在原方向记红字，不换方向（用户 2026-11-11）。
 -- 新框架只生成凭证，不过账；过账仍在库外完成（与旧 0801 相同）。
 -- =====================================================================
@@ -11,12 +11,15 @@ CREATE COLUMN TABLE "MTC_CA_R_JDT_SRC" (
     "AcctCode"   NVARCHAR(15),                  -- 空 = 取不到科目（POST-08 报出）
     "OcrCode"    NVARCHAR(20),
     "Project"    NVARCHAR(20),
-    "Amount"     DECIMAL(19,2)  NOT NULL,       -- 正 = 借方，负 = 贷方
+    "Amount"     DECIMAL(19,2)  NOT NULL,       -- 正 = 借方效果，负 = 贷方效果；记在哪一方看 Side
     "SrcType"    NVARCHAR(10)   NOT NULL,       -- LINE 单据行（R_LINE.LineId）/ ORDER 订单 / DOC B1 单据行 / GL 总账 / OMRV 重估行
     "SrcKey"     NVARCHAR(100),
     "Note"       NVARCHAR(200),
     "VendorCode" NVARCHAR(50),                  -- 220202 应付暂估行的供应商（写入 JDT1.U_VendorCode，PUR1–PUR5）
-    "Side"       NVARCHAR(1),                   -- D 记借方 / C 记贷方（规则固定；借方 = Amount，贷方 = −Amount，可为红字）；历史回填（RunType H）为空
+    "Side"       NVARCHAR(1),                   -- D 记借方（借方 = Amount）/ C 记贷方（贷方 = −Amount）；由规则固定，金额为负时红字不换方向（同旧 0801，用户 2026-11-11）；历史回填为空
+    "CardCode"   NVARCHAR(50),                  -- 客户（AR01 / AR02 应收暂估借方行，生成凭单时写 ShortName，2026-12-01）
+    "FcCur"      NVARCHAR(3),                   -- 外币（单据货币不是本币时，AR01 / AR02）
+    "FcAmount"   DECIMAL(19,2),                 -- 外币金额，符号同 Amount
     PRIMARY KEY ("RunId", "SrcId")
 )
 @@
@@ -34,6 +37,10 @@ CREATE COLUMN TABLE "MTC_CA_R_JDT" (
     "OcrCode"    NVARCHAR(20),
     "Project"    NVARCHAR(20),
     "VendorCode" NVARCHAR(50),                  -- 供应商（JDT1.U_VendorCode）
+    "CardCode"   NVARCHAR(50),                  -- 客户（JDT1.ShortName，控制科目 112203 / 112204；AR01 / AR02，2026-12-01）
+    "FcCur"      NVARCHAR(3),                   -- 外币（JDT1.FCCurrency；生成凭单时只写在客户行上，收入 / 税额行只按币种分行，同旧 AR02）
+    "FcDebit"    DECIMAL(19,2),
+    "FcCredit"   DECIMAL(19,2),
     PRIMARY KEY ("RunId", "TransCode", "LineNo")
 )
 @@
@@ -55,6 +62,17 @@ DO BEGIN
      WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_R_JDT_SRC' AND COLUMN_NAME = 'Side';
     IF :n = 0 THEN
         EXEC 'ALTER TABLE "MTC_CA_R_JDT_SRC" ADD ("Side" NVARCHAR(1))';
+    END IF;
+    -- 2026-12-01 AR01 / AR02 应收暂估：按客户、外币
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS
+     WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_R_JDT_SRC' AND COLUMN_NAME = 'CardCode';
+    IF :n = 0 THEN
+        EXEC 'ALTER TABLE "MTC_CA_R_JDT_SRC" ADD ("CardCode" NVARCHAR(50), "FcCur" NVARCHAR(3), "FcAmount" DECIMAL(19,2))';
+    END IF;
+    SELECT COUNT(*) INTO n FROM SYS.TABLE_COLUMNS
+     WHERE SCHEMA_NAME = CURRENT_SCHEMA AND TABLE_NAME = 'MTC_CA_R_JDT' AND COLUMN_NAME = 'CardCode';
+    IF :n = 0 THEN
+        EXEC 'ALTER TABLE "MTC_CA_R_JDT" ADD ("CardCode" NVARCHAR(50), "FcCur" NVARCHAR(3), "FcDebit" DECIMAL(19,2), "FcCredit" DECIMAL(19,2))';
     END IF;
 END
 @@
@@ -124,6 +142,44 @@ CREATE COLUMN TABLE "MTC_CA_R_AP_ACCR" (
 @@
 COMMENT ON TABLE "MTC_CA_R_AP_ACCR" IS '应付暂估（截至期末已收货未开票），一行 = 一条未清收货 / 独立退货行；口径同 reports/MTC_RPT_CO6102'
 @@
+-- 应收暂估 AR01 / AR02（用户 2026-12-01，替代 reports/MTC_RPT_FI4103 的计提）：截至期末已交货未开票，按单据日期截止（同发出商品 F_SALES_OPEN，
+-- 期末之后才开票、关闭的行照样计提），含非库存物料行。金额同 FI4103：未税 = 未清数量 × 行单价（Price），含税 = 未清数量 × 含税单价（PriceAfVAT），
+-- 原币先舍入到分，本币 = 原币 × 交货 / 退货单汇率（DocRate）再舍入；税额 = 含税 − 未税。
+CREATE COLUMN TABLE "MTC_CA_R_AR_ACCR" (
+    "FcCode" NVARCHAR(10) NOT NULL, "RunType" NVARCHAR(1) NOT NULL, "Scenario" NVARCHAR(30) NOT NULL, "RunId" BIGINT NOT NULL,
+    "ObjType"    NVARCHAR(20)   NOT NULL,       -- 15 交货 / 16 不基于交货的销售退货
+    "DocEntry"   INTEGER        NOT NULL,
+    "LineNum"    INTEGER        NOT NULL,
+    "DocNum"     INTEGER,
+    "DocDate"    DATE,
+    "CardCode"   NVARCHAR(50),
+    "SalType"    NVARCHAR(100),                 -- 销售订单类型 U_SalOrdType
+    "CustType"   NVARCHAR(20),                  -- @MTC_SALORDTYPE.U_CustType
+    "IsSample"   NVARCHAR(1)    NOT NULL DEFAULT 'N',
+    "ItemCode"   NVARCHAR(50),
+    "InvntItem"  NVARCHAR(1),                   -- 库存物料 Y / 非库存 N
+    "DocQty"     DECIMAL(19,6),
+    "InvQty"     DECIMAL(19,6),                 -- 截至期末已开票（贷项）数量
+    "RetQty"     DECIMAL(19,6),                 -- 截至期末已退货数量（基于交货的退货）
+    "OpenQty"    DECIMAL(19,6),                 -- 带符号：交货为正、独立退货为负
+    "DocCur"     NVARCHAR(3),
+    "DocRate"    DECIMAL(19,6),
+    "Price"      DECIMAL(19,6),                 -- 未税单价（原币，行 Price）
+    "PriceAfVAT" DECIMAL(19,6),                 -- 含税单价（原币）
+    "NetFC"      DECIMAL(19,2),                 -- 未税金额（原币）
+    "VatFC"      DECIMAL(19,2),
+    "GrossFC"    DECIMAL(19,2),
+    "NetLC"      DECIMAL(19,2),                 -- 未税金额（本币）
+    "VatLC"      DECIMAL(19,2),
+    "GrossLC"    DECIMAL(19,2),
+    "RevAcct"    NVARCHAR(15),                  -- 收入科目（交货 / 退货行 AcctCode）
+    "TransCode"  NVARCHAR(10),                  -- AR01 国内 / AR02 国外；空 = 不计提（样品、没有客户类型）
+    "ArAcct"     NVARCHAR(15),                  -- 应收暂估科目 AR_ACCR_DOM / AR_ACCR_EXP
+    PRIMARY KEY ("RunId", "ObjType", "DocEntry", "LineNum")
+)
+@@
+COMMENT ON TABLE "MTC_CA_R_AR_ACCR" IS '应收暂估（截至期末已交货未开票），一行 = 一条未清交货 / 独立退货行（含非库存物料）；AR01 / AR02 凭证的来源，口径同 reports/MTC_RPT_FI4103 但按单据日期截止'
+@@
 CREATE COLUMN TABLE "MTC_CA_R_DNCOST" (
     "FcCode" NVARCHAR(10) NOT NULL, "RunType" NVARCHAR(1) NOT NULL, "Scenario" NVARCHAR(30) NOT NULL, "RunId" BIGINT NOT NULL,
     "ObjType"    NVARCHAR(20)   NOT NULL,       -- 15 交货 / 16 销售退货
@@ -183,6 +239,12 @@ UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "De
 @@
 UPSERT "MTC_CA_C_ACCT" ("Usage", "FromFc", "ToFc", "AcctCode", "Descr") VALUES ('VAT_OUT', '0000-00', '9999-99', '22210106', '样品视同销售销项税（DN02 / DN04）') WITH PRIMARY KEY
 @@
+UPSERT "MTC_CA_C_ACCT" ("Usage", "FromFc", "ToFc", "AcctCode", "Descr") VALUES ('AR_ACCR_DOM', '0000-00', '9999-99', '112203', '应收暂估-国内客户（AR01 借方，按客户；同旧 FI4103，2026-12-01）') WITH PRIMARY KEY
+@@
+UPSERT "MTC_CA_C_ACCT" ("Usage", "FromFc", "ToFc", "AcctCode", "Descr") VALUES ('AR_ACCR_EXP', '0000-00', '9999-99', '112204', '应收暂估-国外客户（AR02 借方，按客户；同旧 FI4103，2026-12-01）') WITH PRIMARY KEY
+@@
+UPSERT "MTC_CA_C_ACCT" ("Usage", "FromFc", "ToFc", "AcctCode", "Descr") VALUES ('AR_ACCR_VAT', '0000-00', '9999-99', '22210106', '应收暂估销项税（AR01 / AR02 贷方；同旧 FI4103，2026-12-01）') WITH PRIMARY KEY
+@@
 UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('SAMPLE_VAT_RATE', '0000-00', '9999-99', '0.13', 'DEC', '样品视同销售税率') WITH PRIMARY KEY
 @@
 UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('SAMPLE_VAT_DIV', '0000-00', '9999-99', '1.13', 'DEC', '国内样品：销项税 = 数量 × 平台价 ÷ 本值 × 税率') WITH PRIMARY KEY
@@ -193,7 +255,7 @@ UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "De
 @@
 UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('SUBFEE_ITEM', '0000-00', '9999-99', 'X0510001', 'STR', '委外加工费物料（应付暂估中单列为委外费用）') WITH PRIMARY KEY
 @@
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('COST_TRANSCODES', '0000-00', '9999-99', ',MR01,MR02,YF01,PP01,WW01,IO01,IO02,PP04,PP05,WW03,DN01,DN02,DN03,DN04,AR03,AR04,JZ01,JZ03,JZ04,JZ05,PUR1,PUR2,PUR3,PUR4,PUR5,', 'LIST', '由成本模块生成的凭证代码：PP04 汇总 5101 时不再从总账取这些凭证（新框架自己生成），避免重复') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('COST_TRANSCODES', '0000-00', '9999-99', ',MR01,MR02,YF01,PP01,WW01,IO01,IO02,PP04,PP05,WW03,DN01,DN02,DN03,DN04,AR01,AR02,AR03,AR04,JZ01,JZ03,JZ04,JZ05,PUR1,PUR2,PUR3,PUR4,PUR5,', 'LIST', '由成本模块生成的凭证代码：PP04 汇总 5101 时不再从总账取这些凭证（新框架自己生成），避免重复') WITH PRIMARY KEY
 @@
 -- Q14【建议，待确认】：YF01、MR02 是成本模块自己生成的凭证，新框架已从源单据取公摊材料和重估（SHARED / MRV），
 -- 费用池再读已过账的 YF01、MR02 会重复计入，所以从默认值中去掉
@@ -229,6 +291,8 @@ UPSERT "MTC_CA_C_RULE" ("RuleId", "Scene", "Title", "Descr", "Basis") VALUES ('T
 UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-11', 'POST', 210, '应付暂估对账', '220202（贷 − 借）按 U_VendorCode = 应付暂估（按供应商，同 C19）。期初 / 本期 / 期末分开列示业务、财务和差额：业务期初取承接 / 上期结果，财务期初 = 本期以前的总账 + 未清凭单；财务本期 = 本期分录 + 底稿中本期尚未过账的凭证（已过账或已在未清凭单的凭证代码不再加）；按参数 RECON_BLOCK_ON 判断（默认 CUR 本期差额，期初差额只列示；用户 2026-10-15；MTC_CA_F_RECON）', 'Y', 'S12') WITH PRIMARY KEY
 @@
 UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-15', 'POST', 215, 'PUR1–PUR5 与业务端逐单据勾稽', 'PUR1–PUR5 把 B1 标准成本自动凭证（收货、退货、发票）在存货、应付暂估、加工费科目上的金额冲掉，按暂估口径（指定单价 U_InitPrice → 已确认价 → LineTotal）重记。逐张单据核对：系统凭证 + PUR 冲回 + PUR 重记（+ MR01）= 业务端（220202 = 暂估变动，存货 = 计入物料成本的金额，140802 = 加工费暂估，140803、价格差异科目、收货单其他科目 = 0）；另报没有系统凭证的单据、已全部开票但暂估没清零的行、PUR4 与订单加工费不一致、本期新用指定单价的行、已过账 PUR 与底稿不一致（MTC_CA_F_PUR_DOC，用户 2026-10-30）。先只警告（参数 POST_WARN_IDS）', 'N', 'S12') WITH PRIMARY KEY
+@@
+UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-21', 'POST', 218, '完工入库业务端 = 财务端（PP05 / WW03）', '生产订单 ↔ PP05：完工成本合计 = 借存货，本级人工 = 贷人工（LAB_EXP），本级制造 = 贷制造费用（MFG_SHARED），材料 = 贷生产在产品（WIP_PROD）；委外订单（WW_WORTYPES）↔ WW03：完工成本合计 = 借存货，本级委外加工费 = 贷委外加工费（WW_FEE），其余 = 贷委外材料（WW_MAT）。财务端比本次凭证底稿，本期已有过账的同代码凭证时也比已过账；另逐张订单报出完工成本 ≠ 本期入库金额的订单。差额 ≥ 0.005 不通过（用户 2026-11-24：料工费一分钱都不能差）', 'Y', 'S15') WITH PRIMARY KEY
 @@
 UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('POST-12', 'POST', 220, '销售成本取价', '本期开票 / 未开票交货找不到交货成本、或没有客户类型（取不到 6401 科目）的行', 'Y', 'S10') WITH PRIMARY KEY
 @@

@@ -63,7 +63,6 @@ main{padding:0 20px 24px;max-width:1680px;width:100%}
 .wt i:hover{background:var(--line);color:var(--ink)}
 .wtl.one .wt i{display:none}
 .wtl.one .wt{padding-right:11px}
-.side button.wto:not(.on)::after{content:"";display:inline-block;width:5px;height:5px;margin-left:6px;border-radius:50%;background:var(--accent);vertical-align:middle;opacity:.65}
 /* 左侧分组导航 */
 .side{position:sticky;top:var(--hdr);align-self:start;max-height:calc(100vh - var(--hdr));overflow:auto;padding:10px 8px 20px;border-right:1px solid var(--line);background:var(--surface)}
 .side .grp{font-size:11.5px;color:var(--muted);font-weight:600;letter-spacing:.06em;padding:10px 10px 2px}

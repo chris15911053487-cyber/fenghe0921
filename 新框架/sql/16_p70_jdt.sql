@@ -1,5 +1,5 @@
 -- =====================================================================
--- 新成本框架 第 3 期：P71 发出商品与交货成本、P73 应付暂估、P74 应付暂估凭证、P70 凭证、P75 凭证与暂估校验（清单 S12、S15）
+-- 新成本框架 第 3 期：P71 发出商品与交货成本、P72 应收暂估（AR01 / AR02）、P73 应付暂估、P74 应付暂估凭证、P70 凭证、P75 凭证与暂估校验（清单 S12、S15）
 -- 替代：0801_TOOJDT 全部段、COJZ_01 / COJZ_03（JZ01 / JZ03 草稿）、6101_1（PUR1–PUR5，设计稿 4.6）、reports/CO6102、CO6103（未部署的草稿）。
 -- 不替代：旧 JZ04（总账与业务的尾差）改为 POST-09 报出（Q15）；新 JZ04 只结转零库存物料 ±TAIL_MAX 以内的尾差（TAIL-01，Q32）。
 -- 财务端与业务端对账：MTC_CA_F_RECON_LEDGER / MTC_CA_F_RECON / MTC_CA_F_RECON_STATUS，两个口径（用户 2026-10-13），P75 按口径写 POST-06/09/10/11/13。
@@ -140,6 +140,84 @@ BEGIN
      WHERE T0."RunId" = :RunId;
 END
 @@
+-- P72：应收暂估 AR01 国内 / AR02 国外（用户 2026-12-01，替代 reports/MTC_RPT_FI4103 的计提和插件生成凭证）。写 R_AR_ACCR 和 R_JDT_SRC，由 P70 一起汇总成 R_JDT。
+--   范围：截至期末已交货未开票的交货 / 独立退货行（F_SALES_OPEN，含非库存物料）。只按单据日期截止，不看 LineStatus / OpenQty：
+--     期末之后才开票、退货、关闭的行照样按期末未清计提（FI4103 用 LineStatus = 'O' 和当前未清数量，跨月开票后再算会漏）；
+--     手工关闭的行由 PRE-32 报出（用户说明不会出现）。
+--   不计提：样品（SAMPLE_SALTYPES，同 AR03 / AR04；FI4103 写的是 '国内样品' / '外贸样品'，实际名称是 内贸样品，内贸样品原来会被计提）、
+--     客户类型不是 CUST_DOM / CUST_EXP 的（PRE-27 阻断）。国内 / 国外按销售订单类型的客户类型分，同 AR03 / AR04（FI4103 按客户组 100 / 106）。
+--   金额同 FI4103：未税 = 未清数量 × Price，含税 = 未清数量 × PriceAfVAT（原币，舍入到分），本币 = 原币 × 单据汇率 DocRate（用户 2026-12-01：沿用交货单汇率）。
+--   分录（方向固定，同 FI4103）：借 AR_ACCR_DOM 112203 / AR_ACCR_EXP 112204 含税（按客户、币种），贷 收入科目（行 AcctCode）未税（按币种），
+--     贷 AR_ACCR_VAT 22210106 税额（按币种；出口税额为 0，不生成）；单据货币不是本币时带外币金额，生成凭单时外币只写在客户行上
+--     （同用户 2026-12-01 给的旧 AR02 分录：客户行 ShortName + 控制科目 112204 + 外币，600103 按币种分行、只有本币）。下月初冲销（JV_REV_TRANSCODES）。
+CREATE OR REPLACE PROCEDURE "MTC_CA_P72_AR_ACCR" (IN RunId BIGINT, OUT RowCnt BIGINT)
+LANGUAGE SQLSCRIPT AS
+BEGIN
+    DECLARE fc NVARCHAR(10); DECLARE rt NVARCHAR(1); DECLARE scen NVARCHAR(30); DECLARE d0 DATE; DECLARE d1 DATE;
+    DECLARE custDom NVARCHAR(50); DECLARE custExp NVARCHAR(50);
+    DECLARE arDom NVARCHAR(15); DECLARE arExp NVARCHAR(15); DECLARE arVat NVARCHAR(15);
+    DECLARE lc NVARCHAR(3);
+    DECLARE maxId BIGINT;
+    CALL "MTC_CA_P_RUN_CTX"(:RunId, fc, rt, scen, d0, d1);
+    custDom := IFNULL("MTC_CA_F_PARAM"('CUST_DOM', :fc), '国内客户');
+    custExp := IFNULL("MTC_CA_F_PARAM"('CUST_EXP', :fc), '国外客户');
+    arDom := "MTC_CA_F_ACCT"('AR_ACCR_DOM', :fc);
+    arExp := "MTC_CA_F_ACCT"('AR_ACCR_EXP', :fc);
+    arVat := IFNULL("MTC_CA_F_ACCT"('AR_ACCR_VAT', :fc), "MTC_CA_F_ACCT"('VAT_OUT', :fc));
+    SELECT MAX("MainCurncy") INTO lc FROM "OADM";
+
+    op = SELECT * FROM "MTC_CA_F_SALES_OPEN"(:d1);
+    ln = SELECT '15' AS "ObjType", D."DocEntry", D."LineNum", H."DocNum", H."DocCur", H."DocRate", H."U_SalOrdType",
+                D."Price", D."PriceAfVAT", D."AcctCode"
+           FROM "ODLN" H JOIN "DLN1" D ON D."DocEntry" = H."DocEntry"
+          WHERE H."DocEntry" IN (SELECT "DocEntry" FROM :op WHERE "ObjType" = '15')
+         UNION ALL
+         SELECT '16', D."DocEntry", D."LineNum", H."DocNum", H."DocCur", H."DocRate", H."U_SalOrdType",
+                D."Price", D."PriceAfVAT", D."AcctCode"
+           FROM "ORDN" H JOIN "RDN1" D ON D."DocEntry" = H."DocEntry"
+          WHERE H."DocEntry" IN (SELECT "DocEntry" FROM :op WHERE "ObjType" = '16');
+    a = SELECT O."ObjType", O."DocEntry", O."LineNum", L."DocNum", O."DocDate", O."CardCode", L."U_SalOrdType" AS "SalType",
+               O."CustType", O."IsSample", O."ItemCode", O."InvntItem", O."DocQty", O."InvQty", O."RetQty", O."OpenQty",
+               L."DocCur", L."DocRate", L."Price", L."PriceAfVAT", L."AcctCode" AS "RevAcct",
+               ROUND(O."OpenQty" * IFNULL(L."Price", 0), 2) AS "NetFC", ROUND(O."OpenQty" * IFNULL(L."PriceAfVAT", 0), 2) AS "GrossFC",
+               CASE WHEN O."IsSample" = 'N' AND O."CustType" = :custDom THEN 'AR01'
+                    WHEN O."IsSample" = 'N' AND O."CustType" = :custExp THEN 'AR02' END AS "TransCode"
+          FROM :op O
+          JOIN :ln L ON L."ObjType" = O."ObjType" AND L."DocEntry" = O."DocEntry" AND L."LineNum" = O."LineNum";
+
+    INSERT INTO "MTC_CA_R_AR_ACCR" ("FcCode", "RunType", "Scenario", "RunId", "ObjType", "DocEntry", "LineNum", "DocNum", "DocDate", "CardCode",
+                                    "SalType", "CustType", "IsSample", "ItemCode", "InvntItem", "DocQty", "InvQty", "RetQty", "OpenQty",
+                                    "DocCur", "DocRate", "Price", "PriceAfVAT", "NetFC", "VatFC", "GrossFC", "NetLC", "VatLC", "GrossLC",
+                                    "RevAcct", "TransCode", "ArAcct")
+    SELECT :fc, :rt, :scen, :RunId, "ObjType", "DocEntry", "LineNum", "DocNum", "DocDate", "CardCode",
+           "SalType", "CustType", "IsSample", "ItemCode", "InvntItem", "DocQty", "InvQty", "RetQty", "OpenQty",
+           "DocCur", "DocRate", "Price", "PriceAfVAT", "NetFC", "GrossFC" - "NetFC", "GrossFC",
+           "NetLC", "GrossLC" - "NetLC", "GrossLC",
+           "RevAcct", "TransCode", CASE "TransCode" WHEN 'AR01' THEN :arDom WHEN 'AR02' THEN :arExp END
+      FROM (SELECT A.*, ROUND(A."NetFC" * IFNULL(A."DocRate", 1), 2) AS "NetLC", ROUND(A."GrossFC" * IFNULL(A."DocRate", 1), 2) AS "GrossLC" FROM :a A);
+    RowCnt := ::ROWCOUNT;
+
+    -- 凭证来源：一行交货 / 退货行三笔（借应收暂估含税、贷收入未税、贷销项税）；外币只在单据货币不是本币时写
+    acc = SELECT "TransCode", "ArAcct", "RevAcct", "CardCode", CASE WHEN "DocCur" <> :lc THEN "DocCur" END AS "FcCur",
+                 "NetFC", "GrossFC", "NetLC", "GrossLC", "ObjType" || '-' || "DocEntry" || '-' || "LineNum" AS "Key"
+            FROM "MTC_CA_R_AR_ACCR" WHERE "RunId" = :RunId AND "TransCode" IS NOT NULL;
+    src = SELECT "TransCode", CAST("ArAcct" AS NVARCHAR(15)) AS "AcctCode", CAST("CardCode" AS NVARCHAR(50)) AS "CardCode", "FcCur",
+                 CAST("GrossLC" AS DECIMAL(19,2)) AS "Amount", CAST(CASE WHEN "FcCur" IS NOT NULL THEN "GrossFC" END AS DECIMAL(19,2)) AS "FcAmount",
+                 "Key", CAST('D' AS NVARCHAR(1)) AS "Side"
+            FROM :acc
+          UNION ALL
+          SELECT "TransCode", "RevAcct", NULL, "FcCur", -"NetLC", CASE WHEN "FcCur" IS NOT NULL THEN -"NetFC" END, "Key", 'C' FROM :acc
+          UNION ALL
+          SELECT "TransCode", :arVat, NULL, "FcCur", -("GrossLC" - "NetLC"), CASE WHEN "FcCur" IS NOT NULL THEN -("GrossFC" - "NetFC") END, "Key", 'C' FROM :acc;
+
+    SELECT IFNULL(MAX("SrcId"), 0) INTO maxId FROM "MTC_CA_R_JDT_SRC" WHERE "RunId" = :RunId;
+    INSERT INTO "MTC_CA_R_JDT_SRC" ("FcCode", "RunType", "Scenario", "RunId", "SrcId", "TransCode", "AcctCode", "OcrCode", "Project",
+                                    "Amount", "SrcType", "SrcKey", "CardCode", "FcCur", "FcAmount", "Side")
+    SELECT :fc, :rt, :scen, :RunId, :maxId + ROW_NUMBER() OVER (ORDER BY "TransCode", "Key", "Side" DESC, "AcctCode"),
+           "TransCode", "AcctCode", NULL, NULL, "Amount", 'DOC', "Key", "CardCode", "FcCur", "FcAmount", "Side"
+      FROM :src WHERE "Amount" <> 0;
+END
+@@
 -- P73：应付暂估（截至期末已收货未开票，口径同 CO6102）。由 S_AP_MOVE 汇总，与 PUR1–PUR4 凭证同一口径，
 -- 所以 220202 按供应商 = 本表合计（POST-11）
 CREATE OR REPLACE PROCEDURE "MTC_CA_P73_AP_ACCR" (IN RunId BIGINT, OUT RowCnt BIGINT)
@@ -237,7 +315,7 @@ BEGIN
     RowCnt := ::ROWCOUNT;
 END
 @@
--- P70：凭证。各段规则见行内注释，沿用旧 0801；金额取 R_LINE / R_ORDER 等新框架结果
+-- P70：凭证。各段规则见行内注释，沿用旧 0801；金额取 R_LINE / R_ORDER 等新框架结果。P72（AR01 / AR02）、P74（PUR1–PUR5）先写入 R_JDT_SRC，这里一起汇总
 CREATE OR REPLACE PROCEDURE "MTC_CA_P70_JDT" (IN RunId BIGINT, OUT RowCnt BIGINT)
 LANGUAGE SQLSCRIPT AS
 BEGIN
@@ -499,7 +577,7 @@ BEGIN
             UNION ALL
             SELECT 'JZ04', :tailAcct, NULL, NULL, :gRes, 'GOODS', :goods, 'C' FROM DUMMY WHERE :gOk = 1;
 
-    -- P74 已写入 PUR1–PUR5，接在其后编号
+    -- P72 已写入 AR01 / AR02、P74 已写入 PUR1–PUR5，接在其后编号
     SELECT IFNULL(MAX("SrcId"), 0) INTO maxId FROM "MTC_CA_R_JDT_SRC" WHERE "RunId" = :RunId;
     -- PP04 同旧 0801：500103 借方、各 5101 科目贷方（510199 等为负时贷方红字）
     INSERT INTO "MTC_CA_R_JDT_SRC" ("FcCode", "RunType", "Scenario", "RunId", "SrcId", "TransCode", "AcctCode", "OcrCode", "Project",
@@ -518,28 +596,33 @@ BEGIN
     -- 借贷方向（用户 2026-11-11，统一同旧 0801 / COJZ / 6101_1）：每条来源规则自己定记在借方还是贷方（R_JDT_SRC.Side），
     --   按 凭证代码 × 方向 × 科目 × 成本中心 × 项目 × 供应商 汇总；金额为负时留在原方向记红字（负数），不按正负换到另一方，
     --   同一科目借贷两边都有时各一行、不轧差（如 IO02）。Side 为空（不应出现）时按正负。B1 要允许负数金额。
+    -- 2026-12-01 再按客户、外币分行（AR01 / AR02 应收暂估：借方按客户，外币单据带原币金额；其他凭证这两列为空，不影响）
     INSERT INTO "MTC_CA_R_JDT" ("FcCode", "RunType", "Scenario", "RunId", "TransCode", "LineNo", "TransName", "RefDate",
-                                "AcctCode", "Debit", "Credit", "OcrCode", "Project", "VendorCode")
+                                "AcctCode", "Debit", "Credit", "OcrCode", "Project", "VendorCode", "CardCode", "FcCur", "FcDebit", "FcCredit")
     SELECT :fc, :rt, :scen, :RunId, S."TransCode",
            -- 借方在前；JZ01 / JZ03 / JZ05 两行都在借方，在产品科目（红字那行）在前，同旧 COJZ 和用户给的 JZ05 分录
            ROW_NUMBER() OVER (PARTITION BY S."TransCode" ORDER BY CASE WHEN S."Side" = 'D' THEN 0 ELSE 1 END,
                                 CASE WHEN S."TransCode" IN ('JZ01', 'JZ03', 'JZ05') AND S."AcctCode" IN (:wipProd, :wwMat, :wwFee) THEN 0 ELSE 1 END,
-                                S."AcctCode", S."OcrCode", S."Project", S."VendorCode"),
+                                S."AcctCode", S."OcrCode", S."Project", S."VendorCode", S."CardCode", S."FcCur"),
            C."TrnsCodDsc", :d1, S."AcctCode",
            CASE WHEN S."Side" = 'D' THEN S."Amt" ELSE 0 END,
            CASE WHEN S."Side" = 'C' THEN -S."Amt" ELSE 0 END,
-           S."OcrCode", S."Project", S."VendorCode"
-      FROM (SELECT "TransCode", "Side", "AcctCode", "OcrCode", "Project", "VendorCode", SUM("Amount") AS "Amt"
+           S."OcrCode", S."Project", S."VendorCode", S."CardCode", S."FcCur",
+           CASE WHEN S."FcCur" IS NOT NULL THEN CASE WHEN S."Side" = 'D' THEN S."FcAmt" ELSE 0 END END,
+           CASE WHEN S."FcCur" IS NOT NULL THEN CASE WHEN S."Side" = 'C' THEN -S."FcAmt" ELSE 0 END END
+      FROM (SELECT "TransCode", "Side", "AcctCode", "OcrCode", "Project", "VendorCode", "CardCode", "FcCur",
+                   SUM("Amount") AS "Amt", SUM("FcAmount") AS "FcAmt"
               FROM (SELECT "TransCode", IFNULL("Side", CASE WHEN "Amount" >= 0 THEN 'D' ELSE 'C' END) AS "Side", "AcctCode",
-                           NULLIF("OcrCode", '') AS "OcrCode", NULLIF("Project", '') AS "Project", NULLIF("VendorCode", '') AS "VendorCode", "Amount"
+                           NULLIF("OcrCode", '') AS "OcrCode", NULLIF("Project", '') AS "Project", NULLIF("VendorCode", '') AS "VendorCode",
+                           NULLIF("CardCode", '') AS "CardCode", NULLIF("FcCur", '') AS "FcCur", "Amount", "FcAmount"
                       FROM "MTC_CA_R_JDT_SRC" WHERE "RunId" = :RunId)
-             GROUP BY "TransCode", "Side", "AcctCode", "OcrCode", "Project", "VendorCode") S
+             GROUP BY "TransCode", "Side", "AcctCode", "OcrCode", "Project", "VendorCode", "CardCode", "FcCur") S
       LEFT JOIN "OTRC" C ON C."TrnsCode" = S."TransCode"
      WHERE S."Amt" <> 0;
     RowCnt := ::ROWCOUNT;
 END
 @@
--- P75：凭证与暂估校验（POST-08 … POST-12）
+-- P75：凭证与暂估校验（POST-08 … POST-13、POST-15、POST-21 完工入库业务 = 财务）
 -- 财务端与业务端对账（用户 2026-10-13）：两个口径
 --   口径① 计算后、过账前：总账已过账分录 + 未清凭单（OBTF 未过账日记账凭单）+ 本次凭证底稿（R_JDT）= 业务端
 --   口径② 过账后：      总账已过账分录 + 未清凭单 = 业务端
@@ -1023,6 +1106,8 @@ BEGIN
     DECLARE nSub INT;
     DECLARE initFrom DATE;
     DECLARE nPurDoc INT; DECLARE nPurBad INT; DECLARE nInit INT; DECLARE initAmt DECIMAL(19,2);
+    DECLARE a21Wip NVARCHAR(15); DECLARE a21Mfg NVARCHAR(15); DECLARE a21Lab NVARCHAR(15); DECLARE a21WwM NVARCHAR(15); DECLARE a21WwF NVARCHAR(15);
+    DECLARE ww21 NVARCHAR(200); DECLARE msg21 NVARCHAR(1000);
     CALL "MTC_CA_P_RUN_CTX"(:RunId, fc, rt, scen, d0, d1);
     custDom := IFNULL("MTC_CA_F_PARAM"('CUST_DOM', :fc), '国内客户');   -- 客户类型（参数，2026-10-27）
     custExp := IFNULL("MTC_CA_F_PARAM"('CUST_EXP', :fc), '国外客户');
@@ -1032,7 +1117,12 @@ BEGIN
             FROM "MTC_CA_R_JDT" WHERE "RunId" = :RunId GROUP BY "TransCode" HAVING ABS(SUM("Debit") - SUM("Credit")) > 0.001
           UNION ALL
           SELECT "TransCode" || '-' || "SrcType" || '-' || IFNULL("SrcKey", ''), '取不到科目，金额 ' || TO_NVARCHAR("Amount")
-            FROM "MTC_CA_R_JDT_SRC" WHERE "RunId" = :RunId AND "AcctCode" IS NULL;
+            FROM "MTC_CA_R_JDT_SRC" WHERE "RunId" = :RunId AND "AcctCode" IS NULL
+          UNION ALL
+          -- 外币借贷平衡（AR01 / AR02，2026-12-01）
+          SELECT "TransCode" || '-' || "FcCur", '外币借方 ' || TO_NVARCHAR(SUM("FcDebit")) || ' ≠ 外币贷方 ' || TO_NVARCHAR(SUM("FcCredit"))
+            FROM "MTC_CA_R_JDT" WHERE "RunId" = :RunId AND "FcCur" IS NOT NULL
+           GROUP BY "TransCode", "FcCur" HAVING ABS(SUM(IFNULL("FcDebit", 0)) - SUM(IFNULL("FcCredit", 0))) > 0.001;
     CALL "MTC_CA_P_CHECK_PUT"(:RunId, 'POST-08', :t08, NULL);
 
     -- POST-06 / 09 / 10 / 11 / 13 财务端与业务端对账：期初 / 本期 / 期末分开列示（MTC_CA_F_RECON），rec."Diff" = 用来判断的那一列差额
@@ -1134,7 +1224,11 @@ BEGIN
             FROM "MTC_CA_R_DNCOST" WHERE "RunId" = :RunId AND "UnitCost" IS NULL
           UNION ALL
           SELECT "MTC_CA_F_DOCKEY"("ObjType", "DocEntry") || '-LineNum ' || "LineNum", '未开票交货没有客户类型，AR03/AR04 不计提'
-            FROM "MTC_CA_R_GOODS_OUT" WHERE "RunId" = :RunId AND "IsSample" = 'N' AND IFNULL("CustType", '') NOT IN (:custDom, :custExp);
+            FROM "MTC_CA_R_GOODS_OUT" WHERE "RunId" = :RunId AND "IsSample" = 'N' AND IFNULL("CustType", '') NOT IN (:custDom, :custExp)
+          UNION ALL
+          -- 非库存物料的未开票行不在发出商品里，单独报（2026-12-01）
+          SELECT "MTC_CA_F_DOCKEY"("ObjType", "DocEntry") || '-LineNum ' || "LineNum", '未开票交货（非库存物料）没有客户类型，AR01/AR02 不计提'
+            FROM "MTC_CA_R_AR_ACCR" WHERE "RunId" = :RunId AND "IsSample" = 'N' AND "InvntItem" <> 'Y' AND "TransCode" IS NULL;
     CALL "MTC_CA_P_CHECK_PUT"(:RunId, 'POST-12', :t12, NULL);
 
     -- POST-15 PUR1–PUR5 与业务端逐单据勾稽（用户 2026-10-30，只警告：参数 POST_WARN_IDS）。
@@ -1226,6 +1320,71 @@ BEGIN
               || '截至期末仍未开票、按指定单价 U_InitPrice 暂估的行 ' || :nInit || ' 条，暂估金额 ' || TO_NVARCHAR(:initAmt)
               || '（期初和上线后系统 Price 有误的单据，开票时按指定单价冲暂估、差额进存货）。只警告，不阻断生成凭单。', 1000));
 
+    -- POST-21 完工入库 业务端 = 财务端（用户 2026-11-24：料工费一分钱都不能差）
+    --   生产订单（非 WW_WORTYPES）↔ PP05：合计 = 借 存货（PP05 里除在产品 / 制造 / 人工科目外的借 − 贷），材料 = 贷 WIP_PROD，人工 = 贷 LAB_EXP，制造 = 贷 MFG_SHARED；
+    --     业务 = R_ORDER（完工数量或完工成本不为 0）：合计 = 完工成本，人工 / 制造 = 本级分摊，材料 = 合计 − 人工 − 制造（同 R02）
+    --   委外订单（WW_WORTYPES）↔ WW03：合计 = 借 存货，加工费 = 贷 WW_FEE，材料 = 贷 WW_MAT；业务 加工费 = 本级委外（'#SUBFEE' 结转），材料 = 合计 − 加工费
+    --   财务端比两份：本次运行的凭证底稿 R_JDT；本期 B1 已过账的同代码凭证（OJDT，有才比，如重算时上一版凭单已过账）。
+    --   另逐张订单报出 完工成本 ≠ 本期入库金额（R_LINE RCPT）的订单：凭证借方按入库行生成，订单对不上合计就对不上。差额 ≥ 0.005 即不通过。
+    a21Wip := "MTC_CA_F_ACCT"('WIP_PROD', :fc);   a21Mfg := "MTC_CA_F_ACCT"('MFG_SHARED', :fc); a21Lab := "MTC_CA_F_ACCT"('LAB_EXP', :fc);
+    a21WwM := "MTC_CA_F_ACCT"('WW_MAT', :fc);     a21WwF := "MTC_CA_F_ACCT"('WW_FEE', :fc);
+    ww21 := IFNULL("MTC_CA_F_PARAM"('WW_WORTYPES', :fc), ',50,');
+    b21o = SELECT O."OrderType", O."OrderEntry", O."RecvQty", O."CostAmt", O."AllocLab", O."AllocMfg", IFNULL(F."Sub", 0) AS "Sub",
+                  CASE WHEN LOCATE(:ww21, ',' || IFNULL(O."WorType", '') || ',') > 0 THEN 'WW03' ELSE 'PP05' END AS "TC"
+             FROM "MTC_CA_R_ORDER" O
+             LEFT JOIN (SELECT "OrderType", "OrderEntry", SUM("CarSub") AS "Sub" FROM "MTC_CA_R_ORDER_MAT"
+                         WHERE "RunId" = :RunId AND "ItemCode" IN ('#SUBFEE', '#WW03ADJ') GROUP BY "OrderType", "OrderEntry") F
+                    ON F."OrderType" = O."OrderType" AND F."OrderEntry" = O."OrderEntry"
+            WHERE O."RunId" = :RunId AND (O."RecvQty" <> 0 OR O."CostAmt" <> 0);
+    b21 = SELECT "TC", 'A' AS "It", SUM("CostAmt") AS "Amt" FROM :b21o GROUP BY "TC"
+          UNION ALL SELECT 'PP05', 'L', SUM("AllocLab") FROM :b21o WHERE "TC" = 'PP05'
+          UNION ALL SELECT 'PP05', 'F', SUM("AllocMfg") FROM :b21o WHERE "TC" = 'PP05'
+          UNION ALL SELECT 'PP05', 'M', SUM("CostAmt" - "AllocLab" - "AllocMfg") FROM :b21o WHERE "TC" = 'PP05'
+          UNION ALL SELECT 'WW03', 'S', SUM("Sub") FROM :b21o WHERE "TC" = 'WW03'
+          UNION ALL SELECT 'WW03', 'M', SUM("CostAmt" - "Sub") FROM :b21o WHERE "TC" = 'WW03';
+    j21l = SELECT '底稿' AS "Src", "TransCode" AS "TC", "AcctCode" AS "Acct", "Debit" - "Credit" AS "Net"
+             FROM "MTC_CA_R_JDT" WHERE "RunId" = :RunId AND "TransCode" IN ('PP05', 'WW03')
+           UNION ALL
+           SELECT '已过账', J."TransCode", L."Account", IFNULL(L."Debit", 0) - IFNULL(L."Credit", 0)
+             FROM "OJDT" J JOIN "JDT1" L ON L."TransId" = J."TransId"
+            WHERE J."TransCode" IN ('PP05', 'WW03') AND J."RefDate" >= :d0 AND J."RefDate" < ADD_DAYS(:d1, 1);
+    j21 = SELECT "Src", "TC", 'A' AS "It",
+                 SUM(CASE WHEN ("TC" = 'PP05' AND "Acct" NOT IN (:a21Wip, :a21Mfg, :a21Lab)) OR ("TC" = 'WW03' AND "Acct" NOT IN (:a21WwM, :a21WwF))
+                          THEN "Net" ELSE 0 END) AS "Amt"
+            FROM :j21l GROUP BY "Src", "TC"
+          UNION ALL SELECT "Src", 'PP05', 'L', -SUM(CASE WHEN "Acct" = :a21Lab THEN "Net" ELSE 0 END) FROM :j21l WHERE "TC" = 'PP05' GROUP BY "Src"
+          UNION ALL SELECT "Src", 'PP05', 'F', -SUM(CASE WHEN "Acct" = :a21Mfg THEN "Net" ELSE 0 END) FROM :j21l WHERE "TC" = 'PP05' GROUP BY "Src"
+          UNION ALL SELECT "Src", 'PP05', 'M', -SUM(CASE WHEN "Acct" = :a21Wip THEN "Net" ELSE 0 END) FROM :j21l WHERE "TC" = 'PP05' GROUP BY "Src"
+          UNION ALL SELECT "Src", 'WW03', 'S', -SUM(CASE WHEN "Acct" = :a21WwF THEN "Net" ELSE 0 END) FROM :j21l WHERE "TC" = 'WW03' GROUP BY "Src"
+          UNION ALL SELECT "Src", 'WW03', 'M', -SUM(CASE WHEN "Acct" = :a21WwM THEN "Net" ELSE 0 END) FROM :j21l WHERE "TC" = 'WW03' GROUP BY "Src";
+    -- 底稿每项都比；已过账只在本期有该代码凭证时比
+    k21 = SELECT '底稿' AS "Src", B."TC", B."It" FROM :b21 B
+          UNION SELECT "Src", "TC", "It" FROM :j21;
+    t21 = SELECT K."Src" || ' ' || K."TC" || ' ' || CASE K."It" WHEN 'A' THEN '合计' WHEN 'M' THEN '材料' WHEN 'L' THEN '人工' WHEN 'F' THEN '制造' ELSE '加工费' END AS "KeyCode",
+                 '财务 ' || TO_NVARCHAR(ROUND(IFNULL(J."Amt", 0), 2)) || '，业务 ' || TO_NVARCHAR(ROUND(IFNULL(B."Amt", 0), 2))
+                 || '，差 ' || TO_NVARCHAR(ROUND(IFNULL(J."Amt", 0) - IFNULL(B."Amt", 0), 2)) AS "Info"
+            FROM :k21 K
+            LEFT JOIN :j21 J ON J."Src" = K."Src" AND J."TC" = K."TC" AND J."It" = K."It"
+            LEFT JOIN :b21 B ON B."TC" = K."TC" AND B."It" = K."It"
+           WHERE ABS(IFNULL(J."Amt", 0) - IFNULL(B."Amt", 0)) >= 0.005
+          UNION ALL
+          SELECT CASE O."OrderType" WHEN '202' THEN '生产订单' WHEN 'MTC_OWOR' THEN '返工单' ELSE O."OrderType" END || ' Entry ' || TO_NVARCHAR(O."OrderEntry") || '（' || O."TC" || '）',
+                 '完工成本 ' || TO_NVARCHAR(ROUND(O."CostAmt", 2)) || ' ≠ 本期入库金额 ' || TO_NVARCHAR(ROUND(IFNULL(R."Amt", 0), 2))
+                 || CASE WHEN O."RecvQty" = 0 THEN '（本期没有完工）' ELSE '' END
+            FROM :b21o O
+            LEFT JOIN (SELECT "OrderType", "OrderEntry", SUM("Amount") AS "Amt" FROM "MTC_CA_R_LINE"
+                        WHERE "RunId" = :RunId AND "Cat" = 'RCPT' GROUP BY "OrderType", "OrderEntry") R
+                   ON R."OrderType" = O."OrderType" AND R."OrderEntry" = O."OrderEntry"
+           WHERE ABS(O."CostAmt" - IFNULL(R."Amt", 0)) >= 0.005;
+    SELECT LEFT('业务：生产订单完工 ' || TO_NVARCHAR(ROUND(IFNULL(SUM(CASE WHEN "TC" = 'PP05' AND "It" = 'A' THEN "Amt" END), 0), 2))
+                || '（人工 ' || TO_NVARCHAR(ROUND(IFNULL(SUM(CASE WHEN "TC" = 'PP05' AND "It" = 'L' THEN "Amt" END), 0), 2))
+                || '，制造 ' || TO_NVARCHAR(ROUND(IFNULL(SUM(CASE WHEN "TC" = 'PP05' AND "It" = 'F' THEN "Amt" END), 0), 2))
+                || '），委外订单完工 ' || TO_NVARCHAR(ROUND(IFNULL(SUM(CASE WHEN "TC" = 'WW03' AND "It" = 'A' THEN "Amt" END), 0), 2))
+                || '（加工费 ' || TO_NVARCHAR(ROUND(IFNULL(SUM(CASE WHEN "TC" = 'WW03' AND "It" = 'S' THEN "Amt" END), 0), 2))
+                || '）。财务端比本次凭证底稿 PP05 / WW03，本期已有过账凭证时也比已过账（执行台“凭证”页看分录）。', 1000)
+      INTO msg21 FROM :b21;
+    CALL "MTC_CA_P_CHECK_PUT"(:RunId, 'POST-21', :t21, :msg21);
+
     SELECT COUNT(*) INTO FailCnt FROM "MTC_CA_R_CHECK"
-     WHERE "RunId" = :RunId AND "CheckId" IN ('POST-06', 'POST-08', 'POST-09', 'POST-10', 'POST-11', 'POST-12', 'POST-13') AND "Result" = 'FAIL';
+     WHERE "RunId" = :RunId AND "CheckId" IN ('POST-06', 'POST-08', 'POST-09', 'POST-10', 'POST-11', 'POST-12', 'POST-13', 'POST-21') AND "Result" = 'FAIL';
 END

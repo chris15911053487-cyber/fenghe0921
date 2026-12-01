@@ -384,9 +384,10 @@ JOB_LOCK = threading.Lock()
 # 结果记 MTC_CA_JV，全部成功后账期状态 POSTED（MTC_CA_P_JV_FINISH）。
 JV_LOCK = threading.Lock()
 JV_UDF = 'MTC_CARunId'
+# 2026-12-01 AR01 / AR02 应收暂估：客户（CardCode → ShortName）、外币（FcCur / FcDebit / FcCredit，只写在客户行上）
 SQL_JV_LINES = (
     'SELECT J."LineNo", IFNULL(A1."AcctCode", A2."AcctCode") AS "Acct", J."Debit", J."Credit", J."OcrCode", J."Project", J."VendorCode", '
-    'J."TransName", J."RefDate" FROM "MTC_CA_R_JDT" J '
+    'J."TransName", J."RefDate", J."CardCode", J."FcCur", J."FcDebit", J."FcCredit" FROM "MTC_CA_R_JDT" J '
     'LEFT JOIN "OACT" A1 ON A1."AcctCode" = J."AcctCode" '
     'LEFT JOIN (SELECT "FormatCode", MAX("AcctCode") AS "AcctCode" FROM "OACT" WHERE IFNULL("FormatCode", \'\') <> \'\' GROUP BY "FormatCode") A2 '
     'ON A1."AcctCode" IS NULL AND A2."FormatCode" = J."AcctCode" '
@@ -414,7 +415,8 @@ def jv_after(bn, memo, rev_date):
 def jv_body(rid, fc, code, rows, vendor_udf, run_udf=False, rev_date=None):
     lines = []; dr = cr = decimal.Decimal(0); ref = name = None
     for x in rows:
-        o = dict(zip(['LineNo', 'Acct', 'Debit', 'Credit', 'OcrCode', 'Project', 'VendorCode', 'TransName', 'RefDate'], x))
+        o = dict(zip(['LineNo', 'Acct', 'Debit', 'Credit', 'OcrCode', 'Project', 'VendorCode', 'TransName', 'RefDate',
+                      'CardCode', 'FcCur', 'FcDebit', 'FcCredit'], x))
         ref = ref or str(o['RefDate'])[:10]; name = name or (o['TransName'] or '')
         if not o['Acct']: raise ValueError('%s 第 %s 行科目在 OACT 中不存在' % (code, o['LineNo']))
         d0 = decimal.Decimal(str(o['Debit'] or 0))
@@ -431,6 +433,14 @@ def jv_body(rid, fc, code, rows, vendor_udf, run_udf=False, rev_date=None):
         if o['Project']: ln['ProjectCode'] = o['Project']
         if name: ln['LineMemo'] = name[:50]
         if vendor_udf and o['VendorCode']: ln['U_VendorCode'] = o['VendorCode']
+        # 客户（AR01 / AR02）：ShortName = 客户代码，科目是控制科目 112203 / 112204（同旧 AR02 凭证，用户 2026-12-01 给的分录）
+        if o.get('CardCode'): ln['ShortName'] = o['CardCode']
+        # 外币只写在客户行上，与本币同一方、红字留在原方向；收入、税额行旧凭证只有本币（按币种分行），这里同样不写外币
+        if o.get('FcCur') and o.get('CardCode'):
+            famt = (decimal.Decimal(str(o['FcDebit'] or 0)) - decimal.Decimal(str(o['FcCredit'] or 0))).quantize(decimal.Decimal('0.01'))
+            ln['FCCurrency'] = o['FcCur']
+            if on_dr: ln['FCDebit'] = float(famt)
+            else: ln['FCCredit'] = float(-famt)
         lines.append(ln)
     if not lines: raise ValueError('%s 没有非零分录' % code)
     if dr != cr: raise ValueError('%s 借贷不平：借 %s，贷 %s' % (code, dr, cr))

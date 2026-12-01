@@ -4,7 +4,7 @@
 #   {"address":"…","port":30015,"user":"…","password":"…","databaseName":"NDB","schema":"TEST20261012"}
 # 用法：python3 hana_exec.py -f 新框架/sql/01_run_tables.sql [更多文件…]
 #       python3 hana_exec.py "SELECT …"
-# SQL 文件中语句之间用单独一行 @@ 分隔。查询结果最多打印 200 行；按数据边界约定，只查状态、行数和校验结果。
+# SQL 文件中语句之间用单独一行 @@ 分隔（建过程的文件）；没有 @@ 的文件按行尾分号分隔（只读查询文件）。查询结果最多打印 200 行；按数据边界约定，只查状态、行数和校验结果。
 import sys, json, os
 from hdbcli import dbapi
 
@@ -16,7 +16,19 @@ conn = dbapi.connect(address=c['address'], port=c['port'], user=c['user'], passw
 if sys.argv[1] == '-f':
     stmts = []
     for p in sys.argv[2:]:
-        stmts += [s.strip() for s in open(p, encoding='utf-8').read().split('\n@@\n') if s.strip()]
+        txt = open(p, encoding='utf-8').read()
+        if '\n@@\n' in txt:
+            stmts += [s.strip() for s in txt.split('\n@@\n') if s.strip()]
+        else:   # 只读查询文件（如 *_verify.sql）用行尾分号分隔，SQL 工具里也能直接执行（2026-11-24）
+            cur_st = []
+            for line in txt.split('\n'):
+                cur_st.append(line)
+                if line.rstrip().endswith(';') and not line.lstrip().startswith('--'):
+                    st = '\n'.join(cur_st).strip().rstrip(';').strip()
+                    if any(l.strip() and not l.strip().startswith('--') for l in st.split('\n')): stmts.append(st)
+                    cur_st = []
+            st = '\n'.join(cur_st).strip()
+            if any(l.strip() and not l.strip().startswith('--') for l in st.split('\n')): stmts.append(st)
 else:
     stmts = [sys.argv[1]]
 

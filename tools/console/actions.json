@@ -1591,6 +1591,22 @@
       ],
       "sql": "CALL \"MTC_CA_RPT_18_GOODSOUT\"(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     },
+    "rpt25": {
+      "kind": "query",
+      "title": "R25 应收暂估（已交货未开票）",
+      "params": [
+        "rp_Fc",
+        "rp_Cust",
+        "rp_CustType",
+        "rp_SalType",
+        "rp_Item",
+        "rp_DocNum",
+        "rp_Sample",
+        "rp_AgeDays",
+        "rp_STYPE"
+      ],
+      "sql": "CALL \"MTC_CA_RPT_25_ARACCR\"(?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    },
     "rpt22": {
       "kind": "query",
       "title": "R22 产品生产成本走势",

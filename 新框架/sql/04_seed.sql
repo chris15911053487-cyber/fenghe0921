@@ -192,7 +192,7 @@ UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "De
 @@
 UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('PRE-26', 'PRE', 260, '应收发票 / 贷项不基于交货 / 退货', '本期应收发票的库存物料行不基于交货（直接开票出库、预留发票），或应收贷项的库存物料行不基于退货：发出商品和 DN03 只认基于交货 / 退货的开票，这类行的销售成本结转不了（用户 2026-10-15：不会出现，出现就阻断）', 'Y', 'S10') WITH PRIMARY KEY
 @@
-UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('PRE-27', 'PRE', 270, '销售单据没有客户类型', '本期交货 / 退货 / 应收发票 / 贷项，以及截至期末仍未开票的交货 / 独立退货，销售订单类型（U_SalOrdType）在 @MTC_SALORDTYPE 中没有或客户类型不是国内客户 / 国外客户：DN03 取不到 6401 科目，AR03/AR04 不计提，样品 DN02/DN04 不生成（用户 2026-10-15 阻断）', 'Y', 'S12') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('PRE-27', 'PRE', 270, '销售单据没有客户类型', '本期交货 / 退货 / 应收发票 / 贷项，以及截至期末仍未开票的交货 / 独立退货，销售订单类型（U_SalOrdType）在 @MTC_SALORDTYPE 中没有或客户类型不是国内客户 / 国外客户：DN03 取不到 6401 科目，AR03/AR04 不计提，样品 DN02/DN04 不生成（用户 2026-10-15 阻断）；未开票的行含非库存物料，AR01/AR02 应收暂估同样按客户类型分国内 / 国外（2026-12-01）', 'Y', 'S12') WITH PRIMARY KEY
 @@
 UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('PRE-28', 'PRE', 280, 'B1 计算参数缺项', '参数目录 MTC_CA_C_PARAM_DEF 中的参数，B1 @MTC_CA_PARAM 没有适用于本账期的行：不阻断时会静默沿用新框架种子值。按 B1 原样快照 MTC_CA_C_PARAM_B1（P05 同步时刷新）判断，只看有没有行，取值格式由 PRE-18 管（用户 2026-11-01 阻断，为保证准确）', 'Y', 'S6') WITH PRIMARY KEY
 @@
@@ -201,6 +201,10 @@ UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBl
 UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('PRE-30', 'PRE', 300, '历史委外差异转出配置', '本期有计划转出的历史委外订单时：OTRC 有 JZ05、COST_TRANSCODES 含 JZ05、EXP_JDT_TRANSCODES 不含 JZ05、转出科目可记账、成本中心存在（用户 2026-11-04）', 'Y', 'S4') WITH PRIMARY KEY
 @@
 UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('PRE-31', 'PRE', 310, '委外加工费与入库不同期', '本期加工费收货行（未取消）对应的生产收货不在本期：加工费和入库没有同期匹配。订单本期有入库时这笔结转给本期入库，上批入库成本偏低、本批偏高，订单上没有留存，其他校验看不出来；本期没有入库时留在 140802 等下次入库，订单已关闭时转关单差异。业务要求本月入库本月暂估，月结前核对单据日期或补暂估。只警告，不阻断，不含加工费退货（用户 2026-11-06）', 'N', 'S4') WITH PRIMARY KEY
+@@
+UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('PRE-32', 'PRE', 320, '交货 / 退货行手工关闭', '交货或销售退货行在 B1 里已关闭（含整张单据关闭），但按截至今天的开票、退货算仍有未清数量：没开票、没退货就关掉了。发出商品和 AR01–AR04 只按单据日期截止、不看行状态，这类行会一直被计提，140601、112203 / 112204 一直挂账。只列交货日期在本期末及以前的行。用户说明不会出现，只警告（用户 2026-12-01）', 'N', 'S12') WITH PRIMARY KEY
+@@
+UPSERT "MTC_CA_C_CHECK" ("CheckId", "Stage", "SortNo", "Title", "Purpose", "IsBlock", "Scene") VALUES ('PRE-33', 'PRE', 330, '退货请求', '业务会用 退货请求（基于交货）→ 销售退货。发出商品和 AR01–AR04 只认基于交货的退货，经退货请求的退货不冲减原交货。列出截至期末：① 退货请求未清（货还没退回，原交货仍按未清计提，正常，提醒）；② 已经经退货请求做了销售退货、仍在计提范围的退货行（原交货仍按未清计提、退货按独立退货负数计提，两行一直挂着，退货成本可能和原交货不一致）。只警告（用户 2026-12-01）', 'N', 'S12') WITH PRIMARY KEY
 @@
 UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('TB_EXTRA_ACCTS', '0000-00', '9999-99', ',', 'LIST', '执行台“科目余额表”：在默认范围（物料组存货科目、MTC_CA_C_ACCT 中的全部科目、5101 制造费用）之外再列出的科目或科目前缀，如 ,6602,1122,（用户 2026-10-15）') WITH PRIMARY KEY
 @@
@@ -309,7 +313,7 @@ UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_C_ACCT'
 @@
 UPSERT "MTC_CA_M_TABLE" ("TableName", "Layer", "Source") VALUES ('MTC_CA_C_PARAM', 'C', 'MTC_CA_C_PARAM_DEF 登记的参数由 P05 从 B1 @MTC_CA_PARAM（没有时读旧 @MTC_CA_EXPSET1）同步，B1 里出现的以 B1 为准；CLOSE_DIF_POOL 取 @MTC_CA_POOL.U_IsCloseDif=Y 的池（有数据时）；其余参数用种子值') WITH PRIMARY KEY
 @@
-UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('JV_REV_TRANSCODES', '0000-00', '9999-99', ',AR03,AR04,', 'LIST', '生成 SAP 凭单时下月初自动冲销的凭证代码：凭单勾选冲销（OBTF.AutoStorno），冲销日期 = 下一账期第一天；同旧 COJZ_01/03 的 U_IsRev（用户 2026-10-19）') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM" ("ParamCode", "FromFc", "ToFc", "Value", "DataType", "Descr") VALUES ('JV_REV_TRANSCODES', '0000-00', '9999-99', ',AR01,AR02,AR03,AR04,', 'LIST', '生成 SAP 凭单时下月初自动冲销的凭证代码：凭单勾选冲销（OBTF.AutoStorno），冲销日期 = 下一账期第一天；同旧 COJZ_01/03 的 U_IsRev（用户 2026-10-19）；AR01 / AR02 应收暂估同旧 FI4103 下月冲销（2026-12-01）') WITH PRIMARY KEY
 @@
 -- 参数目录（用户 2026-10-28：参数改在 B1 @MTC_CA_PARAM 平铺表格维护）。新增可在 B1 维护的参数时在这里加一行
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('MFG_EXP_PREFIX', 'ACCT', '费用归集', 110, '制造费用科目前缀', 'STR', NULL, '凭证里以它开头的科目计入制造费用，如 5101') WITH PRIMARY KEY
@@ -356,7 +360,7 @@ UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnNam
 @@
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('COST_TRANSCODES', 'PARAM', '凭证与对账', 410, '成本模块生成的凭证代码', 'LIST', NULL, '凭证代码逗号分隔；要和代码实际生成的一致，不要随意增删') WITH PRIMARY KEY
 @@
-UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('JV_REV_TRANSCODES', 'PARAM', '凭证与对账', 420, '凭单下月初自动冲销的凭证代码', 'LIST', NULL, '凭证代码逗号分隔，如 AR03,AR04') WITH PRIMARY KEY
+UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('JV_REV_TRANSCODES', 'PARAM', '凭证与对账', 420, '凭单下月初自动冲销的凭证代码', 'LIST', NULL, '凭证代码逗号分隔，如 AR01,AR02,AR03,AR04') WITH PRIMARY KEY
 @@
 UPSERT "MTC_CA_C_PARAM_DEF" ("ParamCode", "Target", "Category", "SortNo", "CnName", "DataType", "Choices", "Hint") VALUES ('RECON_BLOCK_ON', 'PARAM', '凭证与对账', 430, '财务对账按哪列差额阻断', 'STR', 'CUR,END', 'CUR 本期差额（期初差额只列示）/ END 期末差额') WITH PRIMARY KEY
 @@

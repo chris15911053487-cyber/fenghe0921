@@ -583,13 +583,14 @@ END
 -- 期初：上期 = 承接账期（BOOTSTRAP_FC）时取 MTC_CA_BOOT_*；否则取上期新框架最近一次成功的正式运行结果（2026-10-18 实现）。
 -- 取不到时不报错，由 PRE-16 阻断。模拟运行同样取上期正式结果。
 -- 上期正式结果重算后，本期要重新计算（期初在取快照时复制，不随上期变化）。
+-- 上期已结账但构成有误时，可用 MTC_CA_OPEN_MIX 指定上期模拟运行，四项按它的比例拆分（09_bootstrap.sql MTC_CA_P_OPEN_MIX_SET，2026-11-23）。
 CREATE OR REPLACE PROCEDURE "MTC_CA_P20_OPEN" (IN RunId BIGINT, OUT RowCnt BIGINT, OUT Msg NVARCHAR(500))
 LANGUAGE SQLSCRIPT AS
 BEGIN
     DECLARE fc NVARCHAR(10); DECLARE rt NVARCHAR(1); DECLARE scen NVARCHAR(30); DECLARE d0 DATE; DECLARE d1 DATE;
     DECLARE prev NVARCHAR(10); DECLARE boot NVARCHAR(10);
     DECLARE prevRun BIGINT;
-    DECLARE n BIGINT;
+    DECLARE n BIGINT; DECLARE nMixI BIGINT; DECLARE nMixO BIGINT; DECLARE mixRun BIGINT;
     CALL "MTC_CA_P_RUN_CTX"(:RunId, fc, rt, scen, d0, d1);
     SELECT MAX("Code") INTO prev FROM "OFPR" WHERE "Code" < :fc;
     boot := "MTC_CA_F_PARAM"('BOOTSTRAP_FC', :fc);
@@ -673,6 +674,49 @@ BEGIN
               JOIN "MTC_CA_R_ORDER" T1 ON T1."RunId" = :prevRun AND T1."OrderType" = T0."OrderType" AND T1."OrderEntry" = T0."OrderEntry"
              WHERE T0."RunId" = :RunId;
             Msg := '期初取自上期 ' || :prev || ' 正式运行 #' || :prevRun;
+
+            -- 期初构成修正（MTC_CA_OPEN_MIX，用户 2026-11-23）：上期已结账、构成有误时，四项改按上期模拟运行的比例拆分；
+            -- 数量、金额仍是上期正式结果。制造、人工、委外四舍五入到分，材料 = 合计 − 其余三项；模拟里没有或合计为 0 的不动
+            SELECT COUNT(*) INTO n FROM "MTC_CA_OPEN_MIX" WHERE "FcCode" = :fc;
+            IF :n > 0 THEN
+                UPDATE T0 SET T0."MfgAmt" = ROUND(T0."Amount" * X."Mfg" / (X."Mat" + X."Mfg" + X."Lab" + X."Sub"), 2),
+                              T0."LabAmt" = ROUND(T0."Amount" * X."Lab" / (X."Mat" + X."Mfg" + X."Lab" + X."Sub"), 2),
+                              T0."SubAmt" = ROUND(T0."Amount" * X."Sub" / (X."Mat" + X."Mfg" + X."Lab" + X."Sub"), 2),
+                              T0."MatAmt" = T0."Amount" - ROUND(T0."Amount" * X."Mfg" / (X."Mat" + X."Mfg" + X."Lab" + X."Sub"), 2)
+                                                        - ROUND(T0."Amount" * X."Lab" / (X."Mat" + X."Mfg" + X."Lab" + X."Sub"), 2)
+                                                        - ROUND(T0."Amount" * X."Sub" / (X."Mat" + X."Mfg" + X."Lab" + X."Sub"), 2),
+                              T0."Src" = 'PREVMIX'
+                  FROM "MTC_CA_S_OPEN" T0
+                  JOIN "MTC_CA_OPEN_MIX_ITEM" X ON X."FcCode" = :fc AND X."ItemCode" = T0."ItemCode"
+                 WHERE T0."RunId" = :RunId AND ABS(X."Mat" + X."Mfg" + X."Lab" + X."Sub") >= 0.005;
+                nMixI := ::ROWCOUNT;
+                -- 订单 × 材料：累计领料、累计结转各按自己的比例（SET 右边取更新前的值）
+                UPDATE T0 SET T0."CumIssueMfg" = ROUND((T0."CumIssueMat" + T0."CumIssueMfg" + T0."CumIssueLab" + T0."CumIssueSub") * X."IssMfg" / (X."IssMat" + X."IssMfg" + X."IssLab" + X."IssSub"), 2),
+                              T0."CumIssueLab" = ROUND((T0."CumIssueMat" + T0."CumIssueMfg" + T0."CumIssueLab" + T0."CumIssueSub") * X."IssLab" / (X."IssMat" + X."IssMfg" + X."IssLab" + X."IssSub"), 2),
+                              T0."CumIssueSub" = ROUND((T0."CumIssueMat" + T0."CumIssueMfg" + T0."CumIssueLab" + T0."CumIssueSub") * X."IssSub" / (X."IssMat" + X."IssMfg" + X."IssLab" + X."IssSub"), 2),
+                              T0."CumIssueMat" = (T0."CumIssueMat" + T0."CumIssueMfg" + T0."CumIssueLab" + T0."CumIssueSub")
+                                               - ROUND((T0."CumIssueMat" + T0."CumIssueMfg" + T0."CumIssueLab" + T0."CumIssueSub") * X."IssMfg" / (X."IssMat" + X."IssMfg" + X."IssLab" + X."IssSub"), 2)
+                                               - ROUND((T0."CumIssueMat" + T0."CumIssueMfg" + T0."CumIssueLab" + T0."CumIssueSub") * X."IssLab" / (X."IssMat" + X."IssMfg" + X."IssLab" + X."IssSub"), 2)
+                                               - ROUND((T0."CumIssueMat" + T0."CumIssueMfg" + T0."CumIssueLab" + T0."CumIssueSub") * X."IssSub" / (X."IssMat" + X."IssMfg" + X."IssLab" + X."IssSub"), 2),
+                              T0."Src" = 'PREVMIX'
+                  FROM "MTC_CA_S_ORDER_OPEN" T0
+                  JOIN "MTC_CA_OPEN_MIX_OM" X ON X."FcCode" = :fc AND X."OrderType" = T0."OrderType" AND X."OrderEntry" = T0."OrderEntry" AND X."ItemCode" = T0."ItemCode"
+                 WHERE T0."RunId" = :RunId AND ABS(X."IssMat" + X."IssMfg" + X."IssLab" + X."IssSub") >= 0.005;
+                nMixO := ::ROWCOUNT;
+                UPDATE T0 SET T0."CumCarriedMfg" = ROUND((T0."CumCarriedMat" + T0."CumCarriedMfg" + T0."CumCarriedLab" + T0."CumCarriedSub") * X."CarMfg" / (X."CarMat" + X."CarMfg" + X."CarLab" + X."CarSub"), 2),
+                              T0."CumCarriedLab" = ROUND((T0."CumCarriedMat" + T0."CumCarriedMfg" + T0."CumCarriedLab" + T0."CumCarriedSub") * X."CarLab" / (X."CarMat" + X."CarMfg" + X."CarLab" + X."CarSub"), 2),
+                              T0."CumCarriedSub" = ROUND((T0."CumCarriedMat" + T0."CumCarriedMfg" + T0."CumCarriedLab" + T0."CumCarriedSub") * X."CarSub" / (X."CarMat" + X."CarMfg" + X."CarLab" + X."CarSub"), 2),
+                              T0."CumCarriedMat" = (T0."CumCarriedMat" + T0."CumCarriedMfg" + T0."CumCarriedLab" + T0."CumCarriedSub")
+                                                 - ROUND((T0."CumCarriedMat" + T0."CumCarriedMfg" + T0."CumCarriedLab" + T0."CumCarriedSub") * X."CarMfg" / (X."CarMat" + X."CarMfg" + X."CarLab" + X."CarSub"), 2)
+                                                 - ROUND((T0."CumCarriedMat" + T0."CumCarriedMfg" + T0."CumCarriedLab" + T0."CumCarriedSub") * X."CarLab" / (X."CarMat" + X."CarMfg" + X."CarLab" + X."CarSub"), 2)
+                                                 - ROUND((T0."CumCarriedMat" + T0."CumCarriedMfg" + T0."CumCarriedLab" + T0."CumCarriedSub") * X."CarSub" / (X."CarMat" + X."CarMfg" + X."CarLab" + X."CarSub"), 2),
+                              T0."Src" = 'PREVMIX'
+                  FROM "MTC_CA_S_ORDER_OPEN" T0
+                  JOIN "MTC_CA_OPEN_MIX_OM" X ON X."FcCode" = :fc AND X."OrderType" = T0."OrderType" AND X."OrderEntry" = T0."OrderEntry" AND X."ItemCode" = T0."ItemCode"
+                 WHERE T0."RunId" = :RunId AND ABS(X."CarMat" + X."CarMfg" + X."CarLab" + X."CarSub") >= 0.005;
+                SELECT MAX("SrcRunId") INTO mixRun FROM "MTC_CA_OPEN_MIX" WHERE "FcCode" = :fc;
+                Msg := :Msg || '；构成按模拟运行 #' || :mixRun || ' 修正（物料 ' || :nMixI || ' 个，订单 × 材料累计领料 ' || :nMixO || ' 行）';
+            END IF;
         END IF;
     END IF;
 END

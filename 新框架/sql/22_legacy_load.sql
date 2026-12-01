@@ -9,12 +9,16 @@
 --   R_ITEM               ← 期初 = 上期 H 运行期末四项（第一期取 0301 期初按本期比例拆）；入库 = 本期入库行；期末 = 0301 期末按本期比例拆；
 --                          出库四项倒挤（期初 + 入库 + 出库 = 期末）；旧框架期末 ≠ 期初 + 收发的差额记 TailAmt（R03“尾差结转”列）
 --   S_ITEM               ← U_COILV 该期层级 + OITM
---   S_ORDER / R_ORDER    ← 0321_OWOR_SUM（本期完工成本：1Material / 2ManExp 制造 / 3LabAmount 人工 / 4WWExp 委外）+ OWOR / @MTC_OWOR
+--   S_ORDER / R_ORDER    ← 0321_OWOR_SUM（本期完工成本：1Material / 3LabAmount 制造 / 2ManExp 人工 / 4WWExp 委外）+ OWOR / @MTC_OWOR
 --   R_ORDER_MAT          ← 期初 = 上期 H 运行（第一期取 0321_OWOR1 累计领料和上期 0322_OWOR_ZCP1 在产品）；本期领料 = 0321_OWOR1；
 --                          完工转出 = 1Material 按 0321_OWOR1_REG（各材料完工结转）的比例分到材料；委外加工费一行 '#SUBFEE'（旧框架当期全部转出）；
 --                          期末在产品倒挤（同旧 ZCP：累计领料 − 累计完工材料 − 关单差异）；截至期末已关闭的订单，剩余全部转关单差异
---   R_ALLOC / R_POOL     ← 0321_OWOR_SUM 的 2ManExp / 3LabAmount（旧框架没有费用池明细，一个虚拟池 LEGACY，没有工时）
+--   R_ALLOC / R_POOL     ← 0321_OWOR_SUM 的 3LabAmount 制造 / 2ManExp 人工（旧框架没有费用池明细，一个虚拟池 LEGACY，没有工时）
 --   R_JDT / R_JDT_SRC    ← 0801_TOOJDT / 0802_OJDTBASEDETAIL；0802 对不上分录的差额补一行来源 LEGACY（V06 来源 = 分录）
+--   PP05 对齐（用户 2026-11-24）：R02 生产类 10–40 的合计、本级人工、本级制造与本期已过账 PP05（没有过账取 0801）的差额（舍入差，几分到几元），
+--                          整笔放进完工成本最大的一张 10–40 订单：材料差记 R_ORDER_MAT '#PP05ADJ'，人工 / 制造差记费用池 PP05ADJ；核对 L09
+--   完工成本按入库口径（用户 2026-11-24）：本期无完工的订单不转出领料和委外加工费（留在在产品），有完工的订单完工成本 = 本期入库金额，
+--                          差额留在订单在产品；WW03 对齐同 PP05（合计、140802 加工费，差额放进完工成本最大的委外订单 '#WW03ADJ'）；核对 L02、L10
 -- 料工费比例：MTC_CA_P_LEGACY_RATIO（09_bootstrap.sql，与期初承接共用），每期按截至该期最近一个有完工的账期算；
 --   没有完工记录的物料（采购件等）全部记材料。所以历史期的料工费是按旧完工比例估算的，不是逐级算出来的构成。
 -- 不回填：发出商品（R_GOODS_*）、应付暂估（S_AP_MOVE / R_AP_ACCR）、计算前后校验（R_CHECK）、新旧比对，相关报表在历史期提示“无此数据”。
@@ -28,7 +32,13 @@ BEGIN
     DECLARE boot NVARCHAR(10); DECLARE prevFc NVARCHAR(10);
     DECLARE rid BIGINT; DECLARE prevRid BIGINT;
     DECLARE n0301 BIGINT; DECLARE nLine BIGINT; DECLARE nItem BIGINT; DECLARE nOrd BIGINT; DECLARE nMat BIGINT; DECLARE nJdt BIGINT;
-    DECLARE nTail BIGINT; DECLARE nCln BIGINT;
+    DECLARE nTail BIGINT; DECLARE nCln BIGINT; DECLARE nDup BIGINT;
+    DECLARE nPj BIGINT; DECLARE nOj BIGINT; DECLARE nAdj BIGINT; DECLARE tSrc NVARCHAR(20); DECLARE adjMsg NVARCHAR(500) := '';
+    DECLARE tDr DECIMAL(19,6); DECLARE tLab DECIMAL(19,6); DECLARE tMfg DECIMAL(19,6);
+    DECLARE sA DECIMAL(19,6); DECLARE sL DECIMAL(19,6); DECLARE sF DECIMAL(19,6);
+    DECLARE dA DECIMAL(19,6); DECLARE dL DECIMAL(19,6); DECLARE dF DECIMAL(19,6);
+    DECLARE adjOT NVARCHAR(20); DECLARE adjOE INTEGER; DECLARE adjNum NVARCHAR(30);
+    DECLARE nFixA BIGINT; DECLARE nFixC BIGINT; DECLARE wwT NVARCHAR(200); DECLARE tFee DECIMAL(19,6); DECLARE sS DECIMAL(19,6); DECLARE dS DECIMAL(19,6);
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
@@ -202,14 +212,38 @@ BEGIN
 
     -- ---------------- 订单 ----------------
     -- 本期完工成本（旧 0402 写的 0321_OWOR_SUM；完工材料 = Amount − 制造 − 人工 − 委外，使四项合计 = 旧 Amount）
-    osum = SELECT IFNULL("DocType", '202') AS "OT", TO_INTEGER("WorEntry") AS "OE", MAX("WorType") AS "WT", MAX("ItemCode") AS "Item",
+    osum0 = SELECT IFNULL("DocType", '202') AS "OT", TO_INTEGER("WorEntry") AS "OE", MAX("WorType") AS "WT", MAX("ItemCode") AS "Item",
                   MAX("iLevel") AS "Lv", SUM(IFNULL("IgnQty", 0)) AS "Rq", SUM(IFNULL("Amount", 0)) AS "A",
-                  SUM(IFNULL("2ManExp", 0)) AS "F", SUM(IFNULL("3LabAmount", 0)) AS "L", SUM(IFNULL("4WWExp", 0)) AS "S"
+                  SUM(IFNULL("3LabAmount", 0)) AS "F", SUM(IFNULL("2ManExp", 0)) AS "L", SUM(IFNULL("4WWExp", 0)) AS "S"   -- 3LabAmount = 制造、2ManExp = 人工（字段名与内容相反，用户 2026-11-23）
              FROM "MTC_COST_0321_OWOR_SUM"
             WHERE "FcCode" = :FcCode AND TO_NVARCHAR("WorEntry") LIKE_REGEXPR '^[0-9]+$'
             GROUP BY IFNULL("DocType", '202'), TO_INTEGER("WorEntry")
            HAVING SUM(ABS(IFNULL("IgnQty", 0))) + SUM(ABS(IFNULL("Amount", 0))) + SUM(ABS(IFNULL("2ManExp", 0)))
                   + SUM(ABS(IFNULL("3LabAmount", 0))) + SUM(ABS(IFNULL("4WWExp", 0))) <> 0;
+    -- 旧框架缺陷 #28（用户 2026-11-23 选定：回填时剔除）：0401 第 3–5 级只按 WorEntry 汇总费用，同号的另一类订单（202 / MTC_OWOR）
+    -- 在 0321_OWOR2 的制造、人工被重复计入。本期没有完工（IgnQty = 0）的订单，这笔费用没有入库、不影响库存，
+    -- 回填时制造 / 人工改回订单自己在 0321_OWOR2 的分摊额（按 DocType + WorEntry），完工成本同额减少；
+    -- 有完工的订单重复费用已进了入库成本，照原样保留（已知差异，C17 可查）。委外加工费、材料不动。核对 L02 按同一规则扣除。
+    own = SELECT IFNULL("DocType", '202') AS "OT", TO_INTEGER("WorEntry") AS "OE",
+                 -SUM(CASE WHEN "CostCode" = '30' THEN IFNULL("Amount", 0) ELSE 0 END) AS "F",
+                 -SUM(CASE WHEN "CostCode" = '40' THEN IFNULL("Amount", 0) ELSE 0 END) AS "L"
+            FROM "MTC_COST_0321_OWOR2"
+           WHERE "FcCode" = :FcCode AND TO_NVARCHAR("WorEntry") LIKE_REGEXPR '^[0-9]+$'
+           GROUP BY IFNULL("DocType", '202'), TO_INTEGER("WorEntry");
+    dup = SELECT S."OT", S."OE", S."F" - IFNULL(W."F", 0) AS "DF", S."L" - IFNULL(W."L", 0) AS "DL"
+            FROM :osum0 S
+            LEFT JOIN :own W ON W."OT" = S."OT" AND W."OE" = S."OE"
+           WHERE S."Rq" = 0
+             AND (ABS(S."F" - IFNULL(W."F", 0)) >= 0.01 OR ABS(S."L" - IFNULL(W."L", 0)) >= 0.01)
+             AND EXISTS (SELECT 1 FROM :own X WHERE X."OE" = S."OE" AND X."OT" <> S."OT");
+    SELECT COUNT(*) INTO nDup FROM :dup;
+    osum = SELECT S."OT", S."OE", S."WT", S."Item", S."Lv", S."Rq",
+                  S."A" - IFNULL(D."DF", 0) - IFNULL(D."DL", 0) AS "A",
+                  S."F" - IFNULL(D."DF", 0) AS "F", S."L" - IFNULL(D."DL", 0) AS "L", S."S"
+             FROM :osum0 S
+             LEFT JOIN :dup D ON D."OT" = S."OT" AND D."OE" = S."OE"
+            WHERE S."Rq" <> 0 OR ABS(S."A" - IFNULL(D."DF", 0) - IFNULL(D."DL", 0)) >= 0.005 OR ABS(S."F" - IFNULL(D."DF", 0)) >= 0.005
+               OR ABS(S."L" - IFNULL(D."DL", 0)) >= 0.005 OR S."S" <> 0;
     -- 本期领料（0321_OWOR1 出库为负，取反为正；生产退料为负）
     iss = SELECT IFNULL("DocType", '202') AS "OT", TO_INTEGER("WorEntry") AS "OE", "ItemCode",
                  -SUM(IFNULL("IgeQty", 0)) AS "Q", -SUM(IFNULL("Amount", 0)) AS "A"
@@ -246,6 +280,7 @@ BEGIN
             FROM "MTC_CA_R_ORDER_MAT" M
             JOIN "MTC_CA_R_ORDER" O ON O."RunId" = M."RunId" AND O."OrderType" = M."OrderType" AND O."OrderEntry" = M."OrderEntry"
            WHERE M."RunId" = :prevRid AND O."ClosedInFc" = 'N'
+             AND M."ItemCode" NOT IN ('#PP05ADJ', '#WW03ADJ')   -- 凭证对齐调整行投入 = 结转、在产品为 0，不带到下期（否则同一订单下期再放调整时主键重复）
           UNION ALL
           SELECT X."OT", X."OE", X."ItemCode", CAST(X."Q" AS DECIMAL(19,6)),
                  CAST(X."IA" - ROUND(X."IA" * IFNULL(R."RMfg", 0), 2) - ROUND(X."IA" * IFNULL(R."RLab", 0), 2) - ROUND(X."IA" * IFNULL(R."RSub", 0), 2) AS DECIMAL(19,6)),
@@ -259,6 +294,28 @@ BEGIN
              AND (ABS(X."IA" - X."CA") >= 0.005
                   OR EXISTS (SELECT 1 FROM :osum S WHERE S."OT" = X."OT" AND S."OE" = X."OE")
                   OR EXISTS (SELECT 1 FROM :iss S WHERE S."OT" = X."OT" AND S."OE" = X."OE"));
+
+    -- 完工成本按入库 / 凭证口径修正（用户 2026-11-24，diag_legacy_order_issue.sql）：
+    --   A 本期没有完工（完工数量合计 0）：完工成本只留本级分摊，领料和委外加工费不转出，留在在产品（旧 0402 对这类订单也算了完工材料，
+    --     委外订单的加工费也当期转出，但都没有入库、不在 PP05 / WW03 凭证里）
+    --   C 本期有完工：完工成本 = 本期入库金额（R_LINE I03 / I07 / I08 / I09 / I90 挂该订单的行，= 凭证借方口径），旧 0402 算的完工成本与入库单价
+    --     不一致时（返工单取上次运行的单价、个别包装单等），差额留在这张订单的在产品里
+    --   实现：材料结转 = A − 制造 − 人工 − 委外（m3），所以 A 取“入库金额 − 期初委外加工费在产品”，委外加工费照旧全部结转
+    rcp = SELECT "OrderType" AS "OT", "OrderEntry" AS "OE", SUM("Amount") AS "Amt"
+            FROM "MTC_CA_R_LINE"
+           WHERE "RunId" = :rid AND "TransCode" IN ('I03', 'I07', 'I08', 'I09', 'I90') AND "OrderEntry" IS NOT NULL
+           GROUP BY "OrderType", "OrderEntry";
+    sub0 = SELECT "OT", "OE", SUM("IM" + "IFg" + "IL" + "ISb" - "CM" - "CF" - "CL" - "CS") AS "W"
+             FROM :opn WHERE "ItemCode" = '#SUBFEE' GROUP BY "OT", "OE";
+    osumA = SELECT S."OT", S."OE", S."WT", S."Item", S."Lv", S."Rq", S."F", S."L", S."S",
+                   CASE WHEN S."Rq" = 0 THEN S."F" + S."L" + S."S" ELSE IFNULL(R."Amt", 0) - IFNULL(W."W", 0) END AS "A",
+                   S."A" AS "A0"
+              FROM :osum S
+              LEFT JOIN :rcp R ON R."OT" = S."OT" AND R."OE" = S."OE"
+              LEFT JOIN :sub0 W ON W."OT" = S."OT" AND W."OE" = S."OE";
+    SELECT COUNT(*) INTO nFixA FROM :osumA WHERE "Rq" = 0 AND ABS("A0" - "A") >= 0.005;
+    SELECT COUNT(*) INTO nFixC FROM :osumA X LEFT JOIN :sub0 W ON W."OT" = X."OT" AND W."OE" = X."OE"
+     WHERE X."Rq" <> 0 AND ABS(X."A0" - X."A" - IFNULL(W."W", 0)) >= 0.005;
 
     -- 订单范围：本期有完工成本、领料、期初在产品的订单
     okey = SELECT "OT", "OE" FROM :osum UNION SELECT "OT", "OE" FROM :iss UNION SELECT "OT", "OE" FROM :opn UNION SELECT "OT", "OE" FROM :reg;
@@ -303,7 +360,7 @@ BEGIN
          UNION SELECT "OT", "OE", "ItemCode" FROM :iss
          UNION SELECT "OT", "OE", "ItemCode" FROM :reg
          UNION SELECT "OT", "OE", '#SUBFEE' FROM :osum WHERE "S" <> 0
-         UNION SELECT S."OT", S."OE", '#LEGACY' FROM :osum S
+         UNION SELECT S."OT", S."OE", '#LEGACY' FROM :osumA S
                 WHERE S."A" - S."F" - S."L" - S."S" <> 0
                   AND NOT EXISTS (SELECT 1 FROM :opn X WHERE X."OT" = S."OT" AND X."OE" = S."OE" AND X."ItemCode" <> '#SUBFEE')
                   AND NOT EXISTS (SELECT 1 FROM :iss X WHERE X."OT" = S."OT" AND X."OE" = S."OE")
@@ -334,13 +391,14 @@ BEGIN
     ow = SELECT "OT", "OE", SUM("W") AS "WT", SUM("AM" + "AF" + "AL" + "ASb") AS "AT", COUNT(*) AS "Cnt"
            FROM :m2 WHERE "ItemCode" <> '#SUBFEE' GROUP BY "OT", "OE";
     m3 = SELECT M.*,
-                CASE WHEN M."ItemCode" = '#SUBFEE' THEN M."AM" + M."AF" + M."AL" + M."ASb"   -- 委外加工费当期全部转出（旧框架口径）
+                CASE WHEN M."ItemCode" = '#SUBFEE' AND IFNULL(S."Rq", 0) = 0 THEN 0                 -- 本期没有完工：加工费留在在产品（A）
+                     WHEN M."ItemCode" = '#SUBFEE' THEN M."AM" + M."AF" + M."AL" + M."ASb"   -- 有完工：委外加工费全部转出（旧框架口径）
                      ELSE (IFNULL(S."A", 0) - IFNULL(S."F", 0) - IFNULL(S."L", 0) - IFNULL(S."S", 0))
                           * CASE WHEN W."WT" <> 0 THEN M."W" / W."WT"
                                  WHEN W."AT" <> 0 THEN (M."AM" + M."AF" + M."AL" + M."ASb") / W."AT"
                                  ELSE 1.0 / W."Cnt" END END AS "CT"
            FROM :m2 M
-           LEFT JOIN :osum S ON S."OT" = M."OT" AND S."OE" = M."OE"
+           LEFT JOIN :osumA S ON S."OT" = M."OT" AND S."OE" = M."OE"
            LEFT JOIN :ow W ON W."OT" = M."OT" AND W."OE" = M."OE";
     -- 结转四项按本行可结转的构成拆（可结转为 0 时按材料比例），截至期末已关闭的订单剩余全部转关单差异，其余留作期末在产品
     m4 = SELECT M.*,
@@ -371,7 +429,7 @@ BEGIN
       FROM :m4 M;
     nMat := ::ROWCOUNT;
 
-    -- 订单：完工成本四项 = 各材料结转 + 本级分摊（制造 2ManExp、人工 3LabAmount）；在产品、关单差异 = 订单 × 材料合计
+    -- 订单：完工成本四项 = 各材料结转 + 本级分摊（制造 3LabAmount、人工 2ManExp）；在产品、关单差异 = 订单 × 材料合计
     INSERT INTO "MTC_CA_R_ORDER" ("FcCode", "RunType", "Scenario", "RunId", "OrderType", "OrderEntry", "WorType", "ItemCode", "iLevel",
         "PlannedQty", "PrevRecvQty", "RecvQty", "Ratio", "ClosedInFc", "AllocMfg", "AllocLab",
         "CostMat", "CostMfg", "CostLab", "CostSub", "CostAmt", "UnitCost", "WipAmt", "CloseDifAmt")
@@ -401,9 +459,146 @@ BEGIN
       FROM (SELECT "OT", "OE", "Rq", 'MFG' AS "Elem", "F" AS "Amt" FROM :osum WHERE "F" <> 0
             UNION ALL
             SELECT "OT", "OE", "Rq", 'LAB', "L" FROM :osum WHERE "L" <> 0) X;
+
+    -- ---------------- PP05 对齐（用户 2026-11-24：历史期 R02 生产类 10–40 的合计和本级料工费要与 PP05 凭证一分不差） ----------------
+    -- 旧 PP05 借方 = 0302 生产入库（逐行舍入），贷 500102 / 500103 = 0311 归集全额，500101 倒挤；R02 取订单（0321_OWOR_SUM，逐单舍入），
+    -- 两边差几分到几元（2026-07 / 08 实测）。目标取本期已过账的 PP05（OJDT，含冲销和重做），没有过账的取旧表 0801；
+    -- 旧表 0801 没有这一期 PP05 的（2024-12 首期）不对齐（用户 2026-11-24）；
+    -- 差额（目标 − R02 范围订单合计）整笔放进本期完工成本最大的一张 10–40 订单（用户选定）：
+    --   合计 dA、本级人工 dL、本级制造 dF 加到该订单，本级材料差 dA − dL − dF 记一行 '#PP05ADJ'（本期投入 = 完工转出，在产品不变），
+    --   dL / dF 记费用池 'PP05ADJ'（R06 / R15 单独一行）。订单范围同 R02 生产类：R_ORDER.WorType 10–40，完工数量或完工成本不为 0。
+    --   PP05 没有委外科目，订单上的本级委外在凭证里含在材料中：R02 本级材料 + 本级委外 = 贷 500101。
+    SELECT COUNT(*) INTO nPj FROM "OJDT" J JOIN "JDT1" L ON L."TransId" = J."TransId"
+     WHERE J."TransCode" = 'PP05' AND J."RefDate" >= :d0 AND J."RefDate" < ADD_DAYS(:d1, 1);
+    SELECT COUNT(*) INTO nOj FROM "MTC_COST_0801_TOOJDT" WHERE "FcCode" = :FcCode AND "TransCode" = 'PP05';
+    -- 旧框架没有生成这一期的 PP05 底稿（如 2024-12 首期，凭证不是旧框架做的）：不对齐，用户 2026-11-24
+    IF :nOj = 0 THEN
+        IF :nPj > 0 THEN adjMsg := :adjMsg || '；PP05 不对齐：旧表 0801 没有这一期的 PP05（已过账凭证不是旧框架生成的）'; END IF;
+    ELSEIF :nPj > 0 THEN
+        tSrc := '已过账 PP05';
+        SELECT IFNULL(SUM(CASE WHEN L."Account" NOT LIKE '5001%' THEN IFNULL(L."Debit", 0) - IFNULL(L."Credit", 0) ELSE 0 END), 0),
+               IFNULL(SUM(CASE WHEN L."Account" = '500102' THEN IFNULL(L."Credit", 0) - IFNULL(L."Debit", 0) ELSE 0 END), 0),
+               IFNULL(SUM(CASE WHEN L."Account" = '500103' THEN IFNULL(L."Credit", 0) - IFNULL(L."Debit", 0) ELSE 0 END), 0)
+          INTO tDr, tLab, tMfg
+          FROM "OJDT" J JOIN "JDT1" L ON L."TransId" = J."TransId"
+         WHERE J."TransCode" = 'PP05' AND J."RefDate" >= :d0 AND J."RefDate" < ADD_DAYS(:d1, 1);
+    ELSEIF :nOj > 0 THEN
+        tSrc := '旧表 0801 PP05';
+        SELECT IFNULL(SUM(CASE WHEN "AcctCode" NOT LIKE '5001%' THEN IFNULL("Debit", 0) - IFNULL("Credit", 0) ELSE 0 END), 0),
+               IFNULL(SUM(CASE WHEN "AcctCode" = '500102' THEN IFNULL("Credit", 0) - IFNULL("Debit", 0) ELSE 0 END), 0),
+               IFNULL(SUM(CASE WHEN "AcctCode" = '500103' THEN IFNULL("Credit", 0) - IFNULL("Debit", 0) ELSE 0 END), 0)
+          INTO tDr, tLab, tMfg
+          FROM "MTC_COST_0801_TOOJDT" WHERE "FcCode" = :FcCode AND "TransCode" = 'PP05';
+    END IF;
+    IF :tSrc IS NOT NULL THEN
+        -- 逐单舍入到分再合计（同 R02 逐行显示），差额是整分，加到一张订单后 R02 各行之和正好等于凭证（用户 2026-11-24：2026-08 差 0.01）
+        SELECT IFNULL(SUM(ROUND("CostAmt", 2)), 0), IFNULL(SUM(ROUND("AllocLab", 2)), 0), IFNULL(SUM(ROUND("AllocMfg", 2)), 0) INTO sA, sL, sF
+          FROM "MTC_CA_R_ORDER"
+         WHERE "RunId" = :rid AND "WorType" IN ('10', '20', '30', '40') AND ("RecvQty" <> 0 OR "CostAmt" <> 0);
+        dA := ROUND(:tDr - :sA, 2); dL := ROUND(:tLab - :sL, 2); dF := ROUND(:tMfg - :sF, 2);   -- 整分：调整后逐单舍入之和正好等于目标
+        SELECT COUNT(*) INTO nAdj FROM "MTC_CA_R_ORDER"
+         WHERE "RunId" = :rid AND "WorType" IN ('10', '20', '30', '40') AND "RecvQty" <> 0;
+        IF (:dA <> 0 OR :dL <> 0 OR :dF <> 0) AND :nAdj = 0 THEN
+            adjMsg := :adjMsg || '；PP05 对齐：本期没有完工的 10–40 订单，差额没有放（合计 ' || TO_NVARCHAR(ROUND(:dA, 2)) || '）';
+        ELSEIF :dA <> 0 OR :dL <> 0 OR :dF <> 0 THEN
+            SELECT "OrderType", "OrderEntry" INTO adjOT, adjOE
+              FROM (SELECT "OrderType", "OrderEntry" FROM "MTC_CA_R_ORDER"
+                     WHERE "RunId" = :rid AND "WorType" IN ('10', '20', '30', '40') AND "RecvQty" <> 0
+                     ORDER BY "CostAmt" DESC, "OrderType", "OrderEntry" LIMIT 1);
+            SELECT MAX("OrderNum") INTO adjNum FROM "MTC_CA_S_ORDER" WHERE "RunId" = :rid AND "OrderType" = :adjOT AND "OrderEntry" = :adjOE;
+            UPDATE "MTC_CA_R_ORDER"
+               SET "AllocLab" = "AllocLab" + :dL, "AllocMfg" = "AllocMfg" + :dF,
+                   "CostLab" = "CostLab" + :dL, "CostMfg" = "CostMfg" + :dF, "CostMat" = "CostMat" + (:dA - :dL - :dF),
+                   "CostAmt" = "CostAmt" + :dA, "UnitCost" = ("CostAmt" + :dA) / "RecvQty"
+             WHERE "RunId" = :rid AND "OrderType" = :adjOT AND "OrderEntry" = :adjOE;
+            INSERT INTO "MTC_CA_R_ORDER_MAT" ("FcCode", "RunType", "Scenario", "RunId", "OrderType", "OrderEntry", "ItemCode",
+                "OpenIssQty", "OpenIssMat", "OpenIssMfg", "OpenIssLab", "OpenIssSub", "OpenCarMat", "OpenCarMfg", "OpenCarLab", "OpenCarSub",
+                "IssQty", "IssMat", "IssMfg", "IssLab", "IssSub", "Ratio", "CarMat", "CarMfg", "CarLab", "CarSub",
+                "WipMat", "WipMfg", "WipLab", "WipSub", "ClsMat", "ClsMfg", "ClsLab", "ClsSub")
+            VALUES (:FcCode, 'H', 'LEGACY', :rid, :adjOT, :adjOE, '#PP05ADJ',
+                    0, 0, 0, 0, 0, 0, 0, 0, 0,
+                    0, :dA - :dL - :dF, 0, 0, 0, CASE WHEN :dA - :dL - :dF <> 0 THEN 1 END, :dA - :dL - :dF, 0, 0, 0,
+                    0, 0, 0, 0, 0, 0, 0, 0);
+            INSERT INTO "MTC_CA_R_ALLOC" ("FcCode", "RunType", "Scenario", "RunId", "PoolCode", "Elem", "OrderType", "OrderEntry",
+                                          "Hours", "RecvQty", "Weight", "Ratio", "Amount")
+            SELECT :FcCode, 'H', 'LEGACY', :rid, 'PP05ADJ', X."Elem", :adjOT, :adjOE, NULL, O."RecvQty", NULL, 1, X."Amt"
+              FROM (SELECT 'MFG' AS "Elem", :dF AS "Amt" FROM DUMMY UNION ALL SELECT 'LAB', :dL FROM DUMMY) X
+              JOIN "MTC_CA_R_ORDER" O ON O."RunId" = :rid AND O."OrderType" = :adjOT AND O."OrderEntry" = :adjOE
+             WHERE X."Amt" <> 0;
+            adjMsg := :adjMsg || '；PP05 对齐（目标取' || :tSrc || '）：订单 ' || IFNULL(:adjNum, TO_NVARCHAR(:adjOE)) || '（' || :adjOT || '）'
+                      || '合计 ' || TO_NVARCHAR(ROUND(:dA, 2)) || '、本级材料 ' || TO_NVARCHAR(ROUND(:dA - :dL - :dF, 2))
+                      || '、人工 ' || TO_NVARCHAR(ROUND(:dL, 2)) || '、制造 ' || TO_NVARCHAR(ROUND(:dF, 2))
+                      || CASE WHEN ABS(:dA) >= 1000 OR ABS(:dL) >= 1000 OR ABS(:dF) >= 1000 THEN '（差额较大，见 diag_pp05_vs_r02.sql）' ELSE '' END;
+        END IF;
+    END IF;
+
+    -- ---------------- WW03 对齐（用户 2026-11-24：委外订单同 PP05，合计、加工费与 WW03 凭证一分不差） ----------------
+    -- 旧 0801 的 WW03 贷 140802 取当月总账 140802 发生额、140801 倒挤，不按订单加工费，所以材料 / 加工费每月互相有差。
+    -- 目标取本期已过账 WW03（借 非 1408 科目 = 合计，贷 140802 = 加工费），没有过账的取旧表 0801；委外订单 = 参数 WW_WORTYPES（默认 50）。
+    -- 差额放进本期完工成本最大的一张委外订单：一行 '#WW03ADJ'（材料差记 IssMat = CarMat，加工费差记 IssSub = CarSub，本期投入 = 完工转出，在产品不变）；
+    -- R02 的本级分摊·委外 = '#SUBFEE' + '#WW03ADJ' 的 CarSub。
+    wwT := IFNULL("MTC_CA_F_PARAM"('WW_WORTYPES', :FcCode), ',50,');
+    tSrc := NULL; tDr := 0; tFee := 0;
+    SELECT COUNT(*) INTO nPj FROM "OJDT" J JOIN "JDT1" L ON L."TransId" = J."TransId"
+     WHERE J."TransCode" = 'WW03' AND J."RefDate" >= :d0 AND J."RefDate" < ADD_DAYS(:d1, 1);
+    SELECT COUNT(*) INTO nOj FROM "MTC_COST_0801_TOOJDT" WHERE "FcCode" = :FcCode AND "TransCode" = 'WW03';
+    -- 旧框架没有生成这一期的 WW03 底稿（如 2024-12 首期，凭证不是旧框架做的）：不对齐，用户 2026-11-24
+    IF :nOj = 0 THEN
+        IF :nPj > 0 THEN adjMsg := :adjMsg || '；WW03 不对齐：旧表 0801 没有这一期的 WW03（已过账凭证不是旧框架生成的）'; END IF;
+    ELSEIF :nPj > 0 THEN
+        tSrc := '已过账 WW03';
+        SELECT IFNULL(SUM(CASE WHEN L."Account" NOT LIKE '1408%' THEN IFNULL(L."Debit", 0) - IFNULL(L."Credit", 0) ELSE 0 END), 0),
+               IFNULL(SUM(CASE WHEN L."Account" = '140802' THEN IFNULL(L."Credit", 0) - IFNULL(L."Debit", 0) ELSE 0 END), 0)
+          INTO tDr, tFee
+          FROM "OJDT" J JOIN "JDT1" L ON L."TransId" = J."TransId"
+         WHERE J."TransCode" = 'WW03' AND J."RefDate" >= :d0 AND J."RefDate" < ADD_DAYS(:d1, 1);
+    ELSEIF :nOj > 0 THEN
+        tSrc := '旧表 0801 WW03';
+        SELECT IFNULL(SUM(CASE WHEN "AcctCode" NOT LIKE '1408%' THEN IFNULL("Debit", 0) - IFNULL("Credit", 0) ELSE 0 END), 0),
+               IFNULL(SUM(CASE WHEN "AcctCode" = '140802' THEN IFNULL("Credit", 0) - IFNULL("Debit", 0) ELSE 0 END), 0)
+          INTO tDr, tFee
+          FROM "MTC_COST_0801_TOOJDT" WHERE "FcCode" = :FcCode AND "TransCode" = 'WW03';
+    END IF;
+    IF :tSrc IS NOT NULL THEN
+        SELECT IFNULL(SUM(ROUND(O."CostAmt", 2)), 0), IFNULL(SUM(ROUND(IFNULL(F."CarSub", 0), 2)), 0) INTO sA, sS   -- 逐单舍入，同 PP05
+          FROM "MTC_CA_R_ORDER" O
+          LEFT JOIN "MTC_CA_R_ORDER_MAT" F ON F."RunId" = O."RunId" AND F."OrderType" = O."OrderType" AND F."OrderEntry" = O."OrderEntry"
+                                         AND F."ItemCode" = '#SUBFEE'
+         WHERE O."RunId" = :rid AND LOCATE(:wwT, ',' || IFNULL(O."WorType", '') || ',') > 0 AND (O."RecvQty" <> 0 OR O."CostAmt" <> 0);
+        dA := ROUND(:tDr - :sA, 2); dS := ROUND(:tFee - :sS, 2);
+        SELECT COUNT(*) INTO nAdj FROM "MTC_CA_R_ORDER"
+         WHERE "RunId" = :rid AND LOCATE(:wwT, ',' || IFNULL("WorType", '') || ',') > 0 AND "RecvQty" <> 0;
+        IF (:dA <> 0 OR :dS <> 0) AND :nAdj = 0 THEN
+            adjMsg := :adjMsg || '；WW03 对齐：本期没有完工的委外订单，差额没有放（合计 ' || TO_NVARCHAR(ROUND(:dA, 2)) || '）';
+        ELSEIF :dA <> 0 OR :dS <> 0 THEN
+            SELECT "OrderType", "OrderEntry" INTO adjOT, adjOE
+              FROM (SELECT "OrderType", "OrderEntry" FROM "MTC_CA_R_ORDER"
+                     WHERE "RunId" = :rid AND LOCATE(:wwT, ',' || IFNULL("WorType", '') || ',') > 0 AND "RecvQty" <> 0
+                     ORDER BY "CostAmt" DESC, "OrderType", "OrderEntry" LIMIT 1);
+            SELECT MAX("OrderNum") INTO adjNum FROM "MTC_CA_S_ORDER" WHERE "RunId" = :rid AND "OrderType" = :adjOT AND "OrderEntry" = :adjOE;
+            UPDATE "MTC_CA_R_ORDER"
+               SET "CostSub" = "CostSub" + :dS, "CostMat" = "CostMat" + (:dA - :dS),
+                   "CostAmt" = "CostAmt" + :dA, "UnitCost" = ("CostAmt" + :dA) / "RecvQty"
+             WHERE "RunId" = :rid AND "OrderType" = :adjOT AND "OrderEntry" = :adjOE;
+            INSERT INTO "MTC_CA_R_ORDER_MAT" ("FcCode", "RunType", "Scenario", "RunId", "OrderType", "OrderEntry", "ItemCode",
+                "OpenIssQty", "OpenIssMat", "OpenIssMfg", "OpenIssLab", "OpenIssSub", "OpenCarMat", "OpenCarMfg", "OpenCarLab", "OpenCarSub",
+                "IssQty", "IssMat", "IssMfg", "IssLab", "IssSub", "Ratio", "CarMat", "CarMfg", "CarLab", "CarSub",
+                "WipMat", "WipMfg", "WipLab", "WipSub", "ClsMat", "ClsMfg", "ClsLab", "ClsSub")
+            VALUES (:FcCode, 'H', 'LEGACY', :rid, :adjOT, :adjOE, '#WW03ADJ',
+                    0, 0, 0, 0, 0, 0, 0, 0, 0,
+                    0, :dA - :dS, 0, 0, :dS, 1, :dA - :dS, 0, 0, :dS,
+                    0, 0, 0, 0, 0, 0, 0, 0);
+            adjMsg := :adjMsg || '；WW03 对齐（目标取' || :tSrc || '）：订单 ' || IFNULL(:adjNum, TO_NVARCHAR(:adjOE)) || '（' || :adjOT || '）'
+                      || '合计 ' || TO_NVARCHAR(ROUND(:dA, 2)) || '、材料 ' || TO_NVARCHAR(ROUND(:dA - :dS, 2)) || '、加工费 ' || TO_NVARCHAR(ROUND(:dS, 2));
+        END IF;
+    END IF;
+    IF :nFixA > 0 OR :nFixC > 0 THEN
+        adjMsg := '；完工成本按入库修正：本期无完工 ' || :nFixA || ' 张、完工 ≠ 入库 ' || :nFixC || ' 张（diag_legacy_order_issue.sql）' || :adjMsg;
+    END IF;
+
     INSERT INTO "MTC_CA_R_POOL" ("FcCode", "RunType", "Scenario", "RunId", "PoolCode", "Elem", "Src", "Amount")
-    SELECT :FcCode, 'H', 'LEGACY', :rid, 'LEGACY', "Elem", 'LEGACY', SUM("Amount")
-      FROM "MTC_CA_R_ALLOC" WHERE "RunId" = :rid GROUP BY "Elem";
+    SELECT :FcCode, 'H', 'LEGACY', :rid, "PoolCode", "Elem", "PoolCode", SUM("Amount")
+      FROM "MTC_CA_R_ALLOC" WHERE "RunId" = :rid GROUP BY "PoolCode", "Elem";
 
     -- ---------------- 凭证底稿：0801 / 0802 ----------------
     INSERT INTO "MTC_CA_R_JDT" ("FcCode", "RunType", "Scenario", "RunId", "TransCode", "LineNo", "TransName", "RefDate",
@@ -445,7 +640,9 @@ BEGIN
       FROM "MTC_CA_RUN" WHERE "RunId" = :rid;
     oMsg := :FcCode || ' 回填完成：单据行 ' || :nLine || '，物料 ' || :nItem || '，订单 ' || :nOrd || '，凭证分录 ' || :nJdt
             || CASE WHEN :prevRid IS NULL THEN '；期初取自旧框架 ' || IFNULL(:prevFc, '（无上期）') ELSE '；期初取自上期历史运行 #' || :prevRid END
-            || CASE WHEN :nTail > 0 THEN '；' || :nTail || ' 个物料旧框架期末 ≠ 期初 + 收发，差额记尾差（见 22_legacy_verify.sql L07）' ELSE '' END;
+            || CASE WHEN :nTail > 0 THEN '；' || :nTail || ' 个物料旧框架期末 ≠ 期初 + 收发，差额记尾差（见 22_legacy_verify.sql L07）' ELSE '' END
+            || CASE WHEN :nDup > 0 THEN '；' || :nDup || ' 张本期无完工的订单剔除了旧框架重复计入的同号订单制造 / 人工（#28，见 L02）' ELSE '' END
+            || :adjMsg;
     UPDATE "MTC_CA_RUN" SET "Status" = 'OK', "EndTime" = CURRENT_TIMESTAMP, "Msg" = LEFT(:oMsg, 2000) WHERE "RunId" = :rid;
     -- 只留这一期最后一次回填的明细（同运行键 FcCode × H × LEGACY 的其他运行）
     CALL "MTC_CA_P_RUN_CLEAN"(:rid, 'OK', nCln);
